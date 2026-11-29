@@ -1,12 +1,11 @@
 """Alembic environment. The URL comes from Settings, never from alembic.ini."""
 
-import os
 from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from backend.common.config import get_settings
+from backend.common.config import get_settings, guard_test_database
 from backend.common.db import Base
 
 config = context.config
@@ -16,9 +15,8 @@ target_metadata = Base.metadata
 
 
 def _guard_test_database() -> None:
-    """In test mode (ELO_TESTING=1) only the throwaway elo_test database may be migrated."""
-    if os.environ.get("ELO_TESTING") == "1" and get_settings().db_name != "elo_test":
-        raise RuntimeError("ELO_TESTING=1: refusing to migrate any database except elo_test")
+    """Under test (ELO_TESTING=1 or pytest) only a throwaway elo_test* database may be migrated."""
+    guard_test_database(get_settings())
 
 
 def run_migrations_offline() -> None:

@@ -788,6 +788,12 @@ class DailyNodeDemand(BaseModel):
         float,
         Field(description='W_b: weighted item count for this class and node.', ge=0.0),
     ]
+    low_data: Annotated[
+        bool | None,
+        Field(
+            description="true = too little data for this item class in this build (fewer than the minimum effective accounts with items of this class). Verdicts naming this build for this class are capped at PRICE CHECK with the 'low data' marker. Optional; absent = false."
+        ),
+    ] = None
     mods: Annotated[
         list[DailyModDemand],
         Field(

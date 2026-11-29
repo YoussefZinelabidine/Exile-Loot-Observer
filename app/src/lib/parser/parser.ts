@@ -1,7 +1,7 @@
 import type { PatchFamily, PatchFile, PatchTier } from "../snapshot/types";
 import { ParseError } from "./errors";
 import { matchStatLine, type StatMatch } from "./translations";
-import { normalizeText, splitSections } from "./text";
+import { displayText, normalizeText, splitSections } from "./text";
 import type { Influence, ModSource, ParsedItem, ParsedMod, ParseResult, Rarity } from "./types";
 
 const RARITIES: readonly string[] = ["Normal", "Magic", "Rare", "Unique"];
@@ -57,7 +57,7 @@ function checkFirstLines(text: string, sections: string[][]): { rarity: Rarity; 
     throw new ParseError("not_an_item", "no Item Class / Rarity header");
   }
   const rarity = head[1].slice("Rarity: ".length).trim();
-  if (!RARITIES.includes(rarity)) throw new ParseError("not_an_item", `rarity "${rarity}"`);
+  if (!RARITIES.includes(rarity)) throw new ParseError("unsupported_item", `rarity "${rarity}"`);
   return { rarity: rarity as Rarity, names: head.slice(2), itemClassText: first.slice("Item Class: ".length).trim() };
 }
 
@@ -92,7 +92,7 @@ function findBase(
   const line = names[0] ?? "";
   let best = "";
   for (const b of Object.keys(patch.bases)) if (b.length > best.length && line.includes(b)) best = b;
-  if (!best) throw new ParseError("not_an_item", `unknown base in "${line}"`);
+  if (!best) throw new ParseError("unsupported_item", `unknown base in "${line}"`);
   return { name: null, base: best, synthesised: /^Synthesised /.test(line) };
 }
 
@@ -171,10 +171,12 @@ export function parseItem(rawText: string, patch: PatchFile): ParseResult {
   if (rarity === "Unique") {
     itemClass = itemClassFromText(patch, base, itemClassText);
   } else {
-    if (!baseInfo) throw new ParseError("not_an_item", `unknown base "${base}"`);
+    if (!baseInfo) throw new ParseError("unsupported_item", `unknown base "${base}"`);
     itemClass = baseInfo.item_class;
     classInfo = patch.item_classes[itemClass];
-    if (!classInfo) throw new ParseError("not_an_item", `unknown item class "${itemClass}"`);
+    if (!classInfo || classInfo.scored === false) {
+      throw new ParseError("unsupported_item", `item class "${itemClass}" is not scored`);
+    }
     tierSet = patch.tier_sets[baseInfo.tier_set] ?? {};
   }
 
@@ -188,7 +190,13 @@ export function parseItem(rawText: string, patch: PatchFile): ParseResult {
   const unrecognised: string[] = [];
   const slots = { prefix: 0, suffix: 0 };
 
-  const take = (r: LineResult) => ("mod" in r ? mods.push(r.mod) : unrecognised.push(r.unrecognised));
+  const modLines: string[] = []; // display text of each mod, parallel to `mods`
+  const take = (line: string, r: LineResult) => {
+    if ("mod" in r) {
+      mods.push(r.mod);
+      modLines.push(displayText(line));
+    } else unrecognised.push(r.unrecognised);
+  };
 
   for (const section of sections.slice(1)) {
     if (!parseHeader(section[0])) {
@@ -202,7 +210,7 @@ export function parseItem(rawText: string, patch: PatchFile): ParseResult {
         else if (line === "Synthesised Item") synthesised = true;
         else if (/\s\(enchant\)$/.test(line)) {
           if (rarity !== "Unique") {
-            take(parseModLine(line, { kind: "implicit", crafted: false, name: null, tier: null }, patch, base, tierSet));
+            take(line, parseModLine(line, { kind: "implicit", crafted: false, name: null, tier: null }, patch, base, tierSet));
           }
         } else {
           const inf = /^(\w+) Item$/.exec(line)?.[1]?.toLowerCase() as Influence | undefined;
@@ -224,7 +232,7 @@ export function parseItem(rawText: string, patch: PatchFile): ParseResult {
       }
       if (!header) continue;
       if (/^\(.*\)$/.test(line)) continue; // reminder text
-      take(parseModLine(line, header, patch, base, tierSet));
+      take(line, parseModLine(line, header, patch, base, tierSet));
     }
   }
 
@@ -258,7 +266,7 @@ export function parseItem(rawText: string, patch: PatchFile): ParseResult {
     item.open_suffixes = Math.max(0, maxS - slots.suffix);
   }
 
-  return { item, mods, unrecognised };
+  return { item, mods, mod_lines: modLines, unrecognised };
 }
 
 function findBaseOrUnique(patch: PatchFile, rarity: Rarity, names: string[]) {

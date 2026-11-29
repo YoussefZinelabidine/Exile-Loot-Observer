@@ -70,6 +70,33 @@ Decisions made by the owner during implementation. The design decisions from pla
 | 39 | Backend normaliser: when any explicit or crafted line is unrecognised or has no known affix, `open_prefixes` / `open_suffixes` are recorded as unknown (null); the crafting-potential boost then never applies |
 | 23 | Header hit counts are used conservatively: per window the limiter uses max(own recorded requests, header hits); they can only slow the crawler |
 
+### Phase 2 decisions (owner accepted all recommendations, 2026-11-24)
+
+Numbers refer to the questions in `docs/jobs/P2-overview.md`; every recommended answer there was accepted, plus:
+
+| # | Decision |
+| --- | --- |
+| P2-20 | Snapshots are published as releases of a **separate public data repository** (e.g. `elo-data`); the code repository can stay private. The owner creates it when Phase 3 needs it; the loader uses a configurable URL until then |
+| P2-24 | First live smoke test approved in principle (1 leagues request, 1 ladder page, 2 characters, through the safe client); needs `ELO_CONTACT_EMAIL` and `ELO_PROJECT_URL` in `.env`; the orchestrator asks again right before running it |
+| P2-25 | Snapshot cache on disk via 4 small Rust commands (read / write / remove / list) fixed to the app's snapshot folder, names checked in Rust, atomic writes; no fs plugin |
+| P2-26 | Older apps skip manifest entries of an unknown kind (forward-compatible) |
+| P2-27 | The 48 h new-league pause counts from the league's official start (`startAt`), falling back to first seen |
+| P2-28 | The app accepts an older daily file from the server (deliberate rollback works) |
+| P2-29 | Roll simulator blocks mods sharing a RePoE mod group (exclusion map built from `mods.json` `groups`); no schema change |
+| P2-30 | Aggregation stores build base shares per (base, item-level band) and mixes natural rates accordingly |
+| P2-31 | (orchestrator) Each Postgres test run uses its own throwaway database (`elo_test_<suffix>` from `ELO_TEST_DB_SUFFIX`, default `elo_test`), so parallel agents can't collide; the guard still refuses any name not starting with `elo_test` |
+| P2-32 | Fetcher priority: characters not refreshed for 14+ days first, then new ladder characters, then 7+ days stale, then experience moved |
+| P2-33 | After 3 consecutive cycles ending in a 5-failure streak, the crawler exits 1 with an alert (manual restart) |
+| P2-34 | Real items ELO doesn't score (valid Item Class / Rarity header, unknown class/base or rarity such as Currency, Gem, Divination Card) → parser error `unsupported_item` → "ELO can't score this kind of item yet."; text without an item header stays `not_an_item` |
+| P2-35 | Main-skill nodes are per archetype: id `skill:<defence>-<damage>-<gem-slug>` (label stays the gem name), parent = that archetype |
+| P2-36 | A trigger group (CoC, CwC, Arcanist Brand, CwDT) overrides the main skill only when it has at least as many links as the best other damage group, and only triggered spells count (not the triggering attack / channelled skill) |
+| P2-37 | Effective sample sizes are measured at account level (an account's weight in a cell = the sum of its item weights there; Kish over accounts), used for effective_items, effective_obs and the α fit, so everything is in W's units |
+| P2-38 | Daily file gets an optional per-class `low_data` on each build × item-class entry (`nodeDemand.low_data`); schema still unpublished, no version bump. Scoring treats it like the node flag for that class |
+| P2-39 | The daily file publishes only nodes shown on their own (plus `all`); full detail stays in the database |
+| P2-40 | v1 demand counts rare items only (known bias: magic jewels missing); a separate magic-item track with a 1–2 mod simulator comes later |
+| P2-41 | GGG is not accepting new OAuth applications (owner contacted them, 2026-11-29). ELO proceeds without OAuth: ladder and character data from the public website endpoints (unchanged), validation (Phase 5) via low-volume overnight trade-site searches through the shared limiter. No workarounds (no borrowed credentials, proxies, extra accounts or scraping of off-limits data). Re-apply if GGG reopens applications |
+| P2-note | `GGG_ACCOUNT_ID` in `.env` is not read by any code; the crawler stays logged out. The OAuth client ID/secret go in `.env` under `ELO_` names once approved |
+
 ## Open questions (not decided yet)
 
 4. Plain Ctrl+C vs Ctrl+Alt+C for the advanced item format in 3.30 (needs an in-game check). Seed fixtures use the advanced format.

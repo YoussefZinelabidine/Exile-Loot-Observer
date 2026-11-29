@@ -1,0 +1,23 @@
+{
+ "G/LightningStrike": {"base_item": {"display_name": "Lightning Strike"}, "is_support": false, "tags": ["attack", "melee", "lightning"]},
+ "G/Cleave": {"base_item": {"display_name": "Cleave"}, "is_support": false, "tags": ["attack", "melee", "area"]},
+ "G/IceNova": {"base_item": {"display_name": "Ice Nova"}, "is_support": false, "tags": ["spell", "area", "cold"]},
+ "G/FrostBomb": {"base_item": {"display_name": "Frost Bomb"}, "is_support": false, "tags": ["spell", "area", "cold", "duration"]},
+ "G/Arc": {"base_item": {"display_name": "Arc"}, "is_support": false, "tags": ["spell", "chaining", "lightning"]},
+ "G/RaiseSpectre": {"base_item": {"display_name": "Raise Spectre"}, "is_support": false, "tags": ["spell", "minion", "duration"]},
+ "G/EssenceDrain": {"base_item": {"display_name": "Essence Drain"}, "is_support": false, "tags": ["spell", "chaos", "damage_over_time"]},
+ "G/CausticArrow": {"base_item": {"display_name": "Caustic Arrow"}, "is_support": false, "tags": ["attack", "projectile", "chaos", "dot"]},
+ "G/ArcanistBrand": {"base_item": {"display_name": "Arcanist Brand"}, "is_support": false, "tags": ["spell", "brand", "duration"]},
+ "G/ImmortalCall": {"base_item": {"display_name": "Immortal Call"}, "is_support": false, "tags": ["spell", "duration", "guard"]},
+ "G/Hatred": {"base_item": {"display_name": "Hatred"}, "is_support": false, "tags": ["aura", "spell", "cold"]},
+ "G/Anger": {"base_item": {"display_name": "Anger"}, "is_support": false, "tags": ["aura", "spell", "fire"]},
+ "G/Wrath": {"base_item": {"display_name": "Wrath"}, "is_support": false, "tags": ["aura", "spell", "lightning"]},
+ "G/Determination": {"base_item": {"display_name": "Determination"}, "is_support": false, "tags": ["aura", "spell", "physical"]},
+ "G/CoC": {"base_item": {"display_name": "Cast On Critical Strike Support"}, "is_support": true, "tags": ["support"]},
+ "G/CwC": {"base_item": {"display_name": "Cast while Channelling Support"}, "is_support": true, "tags": ["support"]},
+ "G/CwDT": {"base_item": {"display_name": "Cast when Damage Taken Support"}, "is_support": true, "tags": ["support"]},
+ "G/SpellTotem": {"base_item": {"display_name": "Spell Totem Support"}, "is_support": true, "tags": ["support", "totem"]},
+ "G/MineSupport": {"base_item": {"display_name": "High-Impact Mine Support"}, "is_support": true, "tags": ["support", "mine"]},
+ "G/TrapSupport": {"base_item": {"display_name": "Cluster Traps Support"}, "is_support": true, "tags": ["support", "trap"]},
+ "G/Added": {"base_item": {"display_name": "Added Fire Damage Support"}, "is_support": true, "tags": ["support"]}
+}

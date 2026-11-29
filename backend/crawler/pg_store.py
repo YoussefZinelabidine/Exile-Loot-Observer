@@ -60,10 +60,11 @@ class PostgresStateStore:
     @classmethod
     def from_settings(cls, settings: "Settings | None" = None) -> "PostgresStateStore":
         """Connect with the server settings (the database named in them)."""
-        if settings is None:
-            from backend.common.config import get_settings
+        from backend.common.config import get_settings, guard_test_database
 
+        if settings is None:
             settings = get_settings()
+        guard_test_database(settings)  # under test, only elo_test* databases are allowed
         conn = psycopg.connect(
             host=settings.db_host,
             port=settings.db_port,

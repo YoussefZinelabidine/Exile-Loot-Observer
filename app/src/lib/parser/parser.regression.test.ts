@@ -74,6 +74,20 @@ describe("open affixes", () => {
   });
 });
 
+describe("mod_lines", () => {
+  it("has the display text of each mod, without range or suffix, in the order of `mods`", () => {
+    const r = parseItem(
+      ring(
+        `{ Implicit Modifier — Speed }\n12% reduced Attack Speed (implicit)`,
+        `{ Prefix Modifier "Virile" (Tier: 1) — Life }\n+108(100-114) to maximum Life (fractured)`,
+      ),
+      patch,
+    );
+    expect(r.mod_lines).toEqual(["12% reduced Attack Speed", "+108 to maximum Life"]);
+    expect(r.mod_lines).toHaveLength(r.mods.length);
+  });
+});
+
 describe("base line prefixes", () => {
   it("strips Superior on a normal item", () => {
     const r = parseItem(
@@ -204,6 +218,7 @@ describe("items", () => {
         influences: [],
       },
       mods: [],
+      mod_lines: [],
       unrecognised: [],
     });
   });
@@ -221,9 +236,23 @@ describe("errors", () => {
   it.each([
     ["currency", "Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack Size: 1/10"],
     ["gem", "Item Class: Skill Gems\nRarity: Gem\nFireball\n--------\nLevel: 20"],
+    ["divination card", "Item Class: Divination Cards\nRarity: Divination Card\nThe Doctor\n--------\nStack Size: 1/8"],
     ["flask", "Item Class: Utility Flasks\nRarity: Magic\nQuicksilver Flask of Heat\n--------\nItem Level: 80"],
+    ["map", "Item Class: Maps\nRarity: Normal\nDunes Map\n--------\nItem Level: 80"],
+  ])("unsupported_item for %s (the header parses but the item is not one ELO scores)", (_label, text) => {
+    expect(codeOf(() => parseItem(text, patch))).toBe("unsupported_item");
+  });
+
+  it("unsupported_item for a class the patch does not score", () => {
+    const p = JSON.parse(JSON.stringify(patch)) as PatchFile;
+    p.item_classes.Ring.scored = false;
+    expect(codeOf(() => parseItem(ring(), p))).toBe("unsupported_item");
+  });
+
+  it.each([
     ["plain text", "buy milk"],
     ["colon text without a level", "Note: buy milk\n--------\nthen eggs\n--------\nthat is all"],
+    ["header without a name", "Item Class: Rings\nRarity: Rare\n--------\nItem Level: 80"],
   ])("not_an_item for %s", (_label, text) => {
     expect(codeOf(() => parseItem(text, patch))).toBe("not_an_item");
   });

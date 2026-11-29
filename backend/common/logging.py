@@ -9,5 +9,6 @@ def setup_logging(level: str | int = "INFO") -> None:
     if isinstance(level, str):
         level = level.upper()
     logging.basicConfig(level=level, format=LOG_FORMAT, force=True)
-    # httpx logs full request URLs at INFO, which would leak webhook URLs.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # httpx and httpcore log full request URLs at INFO/DEBUG, which would leak webhook URLs.
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)

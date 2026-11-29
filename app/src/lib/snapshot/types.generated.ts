@@ -455,6 +455,10 @@ export interface NodeDemand {
    */
   effective_items: number;
   /**
+   * true = too little data for this item class in this build (fewer than the minimum effective accounts with items of this class). Verdicts naming this build for this class are capped at PRICE CHECK with the 'low data' marker. Optional; absent = false.
+   */
+  low_data?: boolean;
+  /**
    * Every mod with non-zero demand, sorted by demand descending. Core mods have core = true (6–8 per node).
    */
   mods: ModDemand[];

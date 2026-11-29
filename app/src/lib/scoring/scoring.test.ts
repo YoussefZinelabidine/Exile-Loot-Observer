@@ -216,6 +216,22 @@ describe("rules outside the golden set", () => {
   });
 });
 
+describe("per-class low_data (P2-38)", () => {
+  it("a low_data class entry caps KEEP like a low_data node, only for that item class", () => {
+    const d = clone(daily);
+    d.demand.Ring["arch:life-attack"].low_data = true;
+    const v = scoreItem(golden("001-ring-keep-life-attack"), patch, d);
+    expect(v.result).toBe("PRICE_CHECK");
+    expect(v.low_data).toBe(true);
+    expect(new Set(v.reasons)).toEqual(new Set(["keep_fit", "cap_low_data"]));
+    // the same node for another class is unaffected
+    const amulet = scoreItem(golden("009-amulet-low-data-cap"), patch, d);
+    expect(amulet.reasons).toContain("cap_low_data"); // that one is capped by its own node flag, as in the golden verdict
+    d.demand.Ring["arch:life-attack"].low_data = false;
+    expect(scoreItem(golden("001-ring-keep-life-attack"), patch, d).result).toBe("KEEP");
+  });
+});
+
 describe("decisions 29-37", () => {
   const mod = (stat_id: string, family: string, tier = 1): ScoreInput["mods"][number] => ({
     source: "explicit",

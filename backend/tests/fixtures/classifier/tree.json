@@ -1,0 +1,11 @@
+{
+ "nodes": {
+  "100": {"skill": 100, "name": "Chaos Inoculation", "isKeystone": true, "stats": ["Maximum Life becomes 1, Immune to Chaos Damage"]},
+  "101": {"skill": 101, "name": "Mind Over Matter", "isKeystone": true, "stats": ["Cannot Evade"]},
+  "102": {"skill": 102, "name": "Eldritch Battery", "isKeystone": true, "stats": ["Converts all Energy Shield to Mana"]},
+  "103": {"skill": 103, "name": "Petrified Blood", "isKeystone": true, "stats": ["Take less damage"]},
+  "200": {"skill": 200, "name": "Life Notable", "isNotable": true, "stats": ["+40 to maximum Life", "10% increased maximum Life"]},
+  "201": {"skill": 201, "name": "Energy Shield Notable", "isNotable": true, "stats": ["+50 to maximum Energy Shield", "15% increased maximum Energy Shield"]},
+  "202": {"skill": 202, "name": "Mana Small", "stats": ["+30 to maximum Mana", "10% increased maximum Mana"]}
+ }
+}

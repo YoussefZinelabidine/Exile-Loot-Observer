@@ -43,6 +43,8 @@ export interface ParsedMod {
 export interface ParseResult {
   item: ParsedItem;
   mods: ParsedMod[];
+  /** Display text of each mod (no roll range or suffix), same order and length as `mods`. */
+  mod_lines: string[];
   /** Mod lines that could not be mapped to a known stat (or were ambiguous). The item is still usable. */
   unrecognised: string[];
 }

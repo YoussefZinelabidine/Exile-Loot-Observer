@@ -7,7 +7,7 @@ from functools import lru_cache
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from backend.common.config import get_settings
+from backend.common.config import get_settings, guard_test_database
 
 
 class Base(DeclarativeBase):
@@ -16,7 +16,9 @@ class Base(DeclarativeBase):
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    settings = get_settings()
+    guard_test_database(settings)
+    return create_engine(settings.database_url, pool_pre_ping=True)
 
 
 @lru_cache

@@ -17,7 +17,7 @@ Checks on 2026-11-24: backend `pytest` 352 passed, 24 skipped (Postgres); `ruff`
 
 ## Still open
 
-1. **Postgres tests (24) have never run.** `.env` line `ELO_DB_PORT` ends with a comma. Fix it, then run `.venv\Scripts\python.exe -m pytest -q -m db -rs`. They only touch a throwaway `elo_test` database.
+1. ~~Postgres tests~~ **Done 2026-11-24:** `.env` port fixed; all 24 Postgres tests pass on `elo_test` (full suite 376 passed, 0 skipped); `elo_test` dropped afterwards; main dev database untouched (0 tables).
 2. **Dev database migration:** after the Postgres tests pass, the owner runs `alembic upgrade head` on the dev database (decision 12).
 3. **First real data download** (P1-B2, owner-approved once): needs `ELO_DATA_DIR`, `ELO_PROJECT_URL` (and ideally `ELO_CONTACT_EMAIL`) in `.env`. Confirms the skill-tree branch/file and the RePoE shapes of `crafting_bench_options`, `gems`, `mods_by_base`.
 4. **In-game check:** plain Ctrl+C in 3.30 gives the advanced format (parser assumes it).

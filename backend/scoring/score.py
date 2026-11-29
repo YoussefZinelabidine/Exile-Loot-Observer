@@ -31,6 +31,11 @@ def str_cmp(a: str, b: str) -> int:
 EPS = 1e-9
 
 
+def gate_limit(ladder_length: int, top_fraction: float, always_top_tiers: int) -> int:
+    """Tier gate: the best ``max(always_top_tiers, ceil(top_fraction x ladder length))`` tiers."""
+    return max(always_top_tiers, math.ceil(top_fraction * ladder_length - 1e-9))
+
+
 def round4(x: float) -> float:
     """JavaScript ``Math.round(x * 1e4) / 1e4`` (halves go up)."""
     return math.floor(x * 1e4 + 0.5) / 1e4
@@ -44,6 +49,7 @@ class _Candidate:
         counted: list[str],
         affixes: int,
         core_stats: set[str],
+        class_low_data: bool = False,
     ):
         self.node = node
         self.fit = fit
@@ -52,6 +58,12 @@ class _Candidate:
         # core mods" means this (decision 29).
         self.affixes = affixes
         self.core_stats = core_stats
+        # nodeDemand.low_data (P2-38): too little data for this item class in this build
+        self.class_low_data = class_low_data
+
+    @property
+    def low_data(self) -> bool:
+        return bool(self.node["low_data"]) or self.class_low_data
 
 
 class _Need:
@@ -99,9 +111,7 @@ def _qualifying(
             family = tier_set.get(mod["family"])
             ladder = len(family["tiers"]) if family else 0
             if ladder:
-                limit = max(
-                    gate["always_top_tiers"], math.ceil(gate["top_fraction"] * ladder - 1e-9)
-                )
+                limit = gate_limit(ladder, gate["top_fraction"], gate["always_top_tiers"])
                 ok = mod["tier"] <= limit
         out.append(ok)
     return out
@@ -215,7 +225,14 @@ def score_item(parsed: Any, patch: Any, daily: Any) -> Verdict:
             if ok and any(sid in core_ids for sid in mod["stat_ids"]):
                 affixes.add(mod.get("family") or "|".join(mod["stat_ids"]))
         candidates.append(
-            _Candidate(node, numer / denom if denom > 0 else 0, counted, len(affixes), core_ids)
+            _Candidate(
+                node,
+                numer / denom if denom > 0 else 0,
+                counted,
+                len(affixes),
+                core_ids,
+                bool(node_demand.get("low_data")),
+            )
         )
 
     # R4: buyers have enough accounts; the rest are niche.
@@ -262,7 +279,7 @@ def score_item(parsed: Any, patch: Any, daily: Any) -> Verdict:
         buyer = best
         result = "KEEP"
         reasons.append("keep_fit")
-        if best.node["low_data"]:
+        if best.low_data:
             result = "PRICE_CHECK"
             reasons.append("cap_low_data")
         if not daily["validated"] or need.null_threshold:
@@ -314,7 +331,7 @@ def score_item(parsed: Any, patch: Any, daily: Any) -> Verdict:
         "result": result,  # type: ignore[typeddict-item]
         "best_buyer": buyer.node["id"] if buyer else None,
         "fit": round4(fit),
-        "low_data": buyer.node["low_data"] if buyer else False,
+        "low_data": buyer.low_data if buyer else False,
         "reasons": _with_unrecognised(reasons, unrecognised),
         "counted_stat_ids": counted_ids,
     }

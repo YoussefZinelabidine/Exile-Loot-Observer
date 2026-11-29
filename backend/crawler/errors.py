@@ -39,3 +39,7 @@ class EndpointNotAllowedError(CrawlerError):
 
 class HistoryRetentionError(CrawlerError):
     """Raised when a live rule's period is longer than the history the stores keep."""
+
+
+class UnexpectedResponseError(CrawlerError):
+    """GGG answered with an unexpected status or body shape. The current pull is abandoned."""

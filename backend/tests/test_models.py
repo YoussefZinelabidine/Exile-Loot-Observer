@@ -35,6 +35,16 @@ TABLES = {
     "crawler_outside_hits",
     "crawler_hard_stop",
 }
+TABLES_0002 = {
+    "natural_rate_runs",
+    "natural_rates",
+    "agg_runs",
+    "character_builds",
+    "agg_build_nodes",
+    "agg_node_classes",
+    "agg_base_shares",
+    "agg_mod_demand",
+}
 SALT = "test-salt-not-a-secret"
 NOW = datetime(2026, 11, 24, tzinfo=UTC)
 
@@ -43,7 +53,7 @@ NOW = datetime(2026, 11, 24, tzinfo=UTC)
 
 
 def test_metadata_has_expected_tables_and_no_plain_account_column():
-    assert set(Base.metadata.tables) == TABLES
+    assert set(Base.metadata.tables) == TABLES | TABLES_0002
     for table in Base.metadata.tables.values():
         assert "account_name" not in table.columns
         assert "account" not in table.columns
@@ -71,7 +81,7 @@ def test_require_salt_raises_when_missing():
 def test_upgrade_downgrade_cycle(test_engine: Engine):
     assert TABLES <= set(inspect(test_engine).get_table_names())
     cfg = _alembic_config()
-    assert get_settings().db_name == "elo_test"  # never downgrade any other database
+    assert get_settings().db_name.startswith("elo_test")  # never downgrade any other database
     command.downgrade(cfg, "base")
     assert not (TABLES & set(inspect(test_engine).get_table_names()))
     command.upgrade(cfg, "head")
@@ -151,3 +161,47 @@ def test_constraints_reject_bad_rows(test_engine: Engine, make):
         with pytest.raises(IntegrityError):
             s.flush()
         s.rollback()
+
+
+def test_test_database_name_comes_from_the_suffix(monkeypatch):
+    from backend.conftest import test_db_name
+
+    monkeypatch.delenv("ELO_TEST_DB_SUFFIX", raising=False)
+    assert test_db_name() == "elo_test"
+    monkeypatch.setenv("ELO_TEST_DB_SUFFIX", "backend")
+    assert test_db_name() == "elo_test_backend"
+    monkeypatch.setenv("ELO_TEST_DB_SUFFIX", "bad name; drop")
+    with pytest.raises(RuntimeError):
+        test_db_name()
+
+
+def test_connecting_to_a_non_test_database_is_refused_under_pytest(monkeypatch):
+    from backend.common import db
+    from backend.common.config import guard_test_database, under_test
+
+    assert under_test()
+    main = Settings(_env_file=None, db_host="h", db_name="elo", db_user="u", db_pass="p")
+    test = Settings(_env_file=None, db_host="h", db_name="elo_test_x", db_user="u", db_pass="p")
+    with pytest.raises(RuntimeError, match="refusing"):
+        guard_test_database(main)
+    guard_test_database(test)  # allowed
+    monkeypatch.setattr(db, "get_settings", lambda: main)
+    db.get_engine.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="refusing"):
+            db.get_engine()
+    finally:
+        db.get_engine.cache_clear()
+
+
+def test_setup_logging_silences_httpx_and_httpcore():
+    import logging
+
+    from backend.common.logging import setup_logging
+
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.DEBUG)
+    setup_logging("debug")
+    assert logging.getLogger("httpx").level == logging.WARNING
+    assert logging.getLogger("httpcore").level == logging.WARNING
+    assert logging.getLogger().level == logging.DEBUG  # lower-case level names work

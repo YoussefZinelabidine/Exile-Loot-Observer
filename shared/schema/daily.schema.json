@@ -149,6 +149,7 @@
       "required": ["effective_items", "mods"],
       "properties": {
         "effective_items": { "type": "number", "minimum": 0, "description": "W_b: weighted item count for this class and node." },
+        "low_data": { "type": "boolean", "description": "true = too little data for this item class in this build (fewer than the minimum effective accounts with items of this class). Verdicts naming this build for this class are capped at PRICE CHECK with the 'low data' marker. Optional; absent = false." },
         "mods": {
           "description": "Every mod with non-zero demand, sorted by demand descending. Core mods have core = true (6–8 per node).",
           "type": "array",

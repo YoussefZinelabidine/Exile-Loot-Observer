@@ -70,7 +70,7 @@ def pg_store(test_engine):
     from backend.crawler.pg_store import PostgresStateStore
 
     url = test_engine.url
-    assert url.database == "elo_test"  # never touch any other database
+    assert url.database.startswith("elo_test")  # never touch any other database
     conn = psycopg.connect(
         host=url.host,
         port=url.port,
@@ -87,3 +87,25 @@ def pg_store(test_engine):
         yield store
     finally:
         store.close()
+
+
+SALT = "test-salt"
+
+
+@pytest.fixture
+def salt() -> str:
+    return SALT
+
+
+@pytest.fixture
+def pg_session(test_engine):  # noqa: F811
+    """A SQLAlchemy session on the throwaway elo_test database with empty crawl tables."""
+    from sqlalchemy import text
+    from sqlalchemy.orm import Session
+
+    assert test_engine.url.database.startswith("elo_test")
+    with Session(test_engine) as session:
+        session.execute(text("TRUNCATE raw_gear, characters, leagues CASCADE"))
+        session.commit()
+        yield session
+        session.rollback()

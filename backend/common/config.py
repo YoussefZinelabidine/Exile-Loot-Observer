@@ -1,5 +1,6 @@
 """Application settings, read from the repo-root .env (variables prefixed ELO_)."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -62,3 +63,20 @@ def require_account_hash_salt(settings: Settings | None = None) -> str:
             "refuses to run without it; set it in the server's .env."
         )
     return settings.account_hash_salt.get_secret_value()
+
+
+TEST_DB_PREFIX = "elo_test"
+
+
+def under_test() -> bool:
+    """True inside the test suite (``ELO_TESTING=1`` or a running pytest test)."""
+    return os.environ.get("ELO_TESTING") == "1" or "PYTEST_CURRENT_TEST" in os.environ
+
+
+def guard_test_database(settings: "Settings") -> None:
+    """Under test, refuse any database whose name does not start with ``elo_test``."""
+    if under_test() and not settings.db_name.startswith(TEST_DB_PREFIX):
+        raise RuntimeError(
+            f"refusing to connect to database {settings.db_name!r} while testing: "
+            f"only {TEST_DB_PREFIX}* databases are allowed"
+        )

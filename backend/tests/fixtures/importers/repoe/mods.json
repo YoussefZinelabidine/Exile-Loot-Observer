@@ -23,7 +23,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLife6": {
   "domain": "item",
@@ -49,7 +52,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLife5": {
   "domain": "item",
@@ -75,7 +81,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLife4": {
   "domain": "item",
@@ -101,7 +110,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLife3": {
   "domain": "item",
@@ -127,7 +139,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLife2": {
   "domain": "item",
@@ -153,7 +168,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLife1": {
   "domain": "item",
@@ -179,7 +197,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLife0": {
   "domain": "item",
@@ -205,7 +226,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedAccuracyNew5_": {
   "domain": "item",
@@ -231,7 +255,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedAccuracy"
+  ]
  },
  "IncreasedAccuracyNew4": {
   "domain": "item",
@@ -257,7 +284,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedAccuracy"
+  ]
  },
  "IncreasedAccuracyNew3": {
   "domain": "item",
@@ -283,7 +313,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedAccuracy"
+  ]
  },
  "IncreasedAccuracyNew2": {
   "domain": "item",
@@ -309,7 +342,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedAccuracy"
+  ]
  },
  "IncreasedAccuracyNew1_": {
   "domain": "item",
@@ -335,7 +371,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "IncreasedAccuracy"
+  ]
  },
  "ChaosResist6": {
   "domain": "item",
@@ -361,7 +400,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "ChaosResistance"
+  ]
  },
  "ChaosResist5": {
   "domain": "item",
@@ -387,7 +429,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "ChaosResistance"
+  ]
  },
  "ChaosResist4": {
   "domain": "item",
@@ -413,7 +458,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "ChaosResistance"
+  ]
  },
  "ChaosResist3": {
   "domain": "item",
@@ -439,7 +487,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "ChaosResistance"
+  ]
  },
  "ChaosResist2": {
   "domain": "item",
@@ -465,7 +516,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "ChaosResistance"
+  ]
  },
  "ChaosResist1": {
   "domain": "item",
@@ -491,7 +545,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "+(1-2) to something"
+  "text": "+(1-2) to something",
+  "groups": [
+   "ChaosResistance"
+  ]
  },
  "IncreasedLifeCrafted": {
   "domain": "crafted",
@@ -513,7 +570,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "decoy"
+  "text": "decoy",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLifeEssence": {
   "domain": "item",
@@ -535,7 +595,10 @@
    }
   ],
   "is_essence_only": true,
-  "text": "decoy"
+  "text": "decoy",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLifeRoyale1": {
   "domain": "item",
@@ -557,7 +620,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "decoy"
+  "text": "decoy",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLifeFirstTagZero": {
   "domain": "item",
@@ -583,7 +649,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "decoy"
+  "text": "decoy",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLifeOtherBase": {
   "domain": "item",
@@ -605,7 +674,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "decoy"
+  "text": "decoy",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLifeCorrupted": {
   "domain": "item",
@@ -627,7 +699,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "decoy"
+  "text": "decoy",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "IncreasedLifeFlask": {
   "domain": "flask",
@@ -649,7 +724,10 @@
    }
   ],
   "is_essence_only": false,
-  "text": "decoy"
+  "text": "decoy",
+  "groups": [
+   "IncreasedLife"
+  ]
  },
  "RingImplicitCrit": {
   "domain": "item",
@@ -666,6 +744,9 @@
    }
   ],
   "is_essence_only": false,
-  "text": ""
+  "text": "",
+  "groups": [
+   "Implicit"
+  ]
  }
 }

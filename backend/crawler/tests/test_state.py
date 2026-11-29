@@ -212,3 +212,50 @@ def test_pg_helpers_reject_naive_datetimes() -> None:
 
     with pytest.raises(ValueError):
         _utc(datetime(2026, 11, 24, 12, 0))
+
+
+def test_from_settings_refuses_non_test_databases_under_test(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    import psycopg
+
+    from backend.crawler.pg_store import PostgresStateStore
+
+    def must_not_connect(**kwargs):
+        raise AssertionError("connected to a non-test database")
+
+    monkeypatch.setattr(psycopg, "connect", must_not_connect)
+    main_db = SimpleNamespace(
+        db_host="h",
+        db_port=5432,
+        db_name="elo_main",
+        db_user="u",
+        db_pass=SimpleNamespace(get_secret_value=lambda: "p"),
+    )
+    with pytest.raises(RuntimeError, match="elo_test"):
+        PostgresStateStore.from_settings(main_db)
+
+
+def test_from_settings_allows_elo_test_databases(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    import psycopg
+
+    from backend.crawler.pg_store import PostgresStateStore
+
+    seen = {}
+
+    def fake_connect(**kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(autocommit=False)
+
+    monkeypatch.setattr(psycopg, "connect", fake_connect)
+    cfg = SimpleNamespace(
+        db_host="h",
+        db_port=5432,
+        db_name="elo_test_crawler",
+        db_user="u",
+        db_pass=SimpleNamespace(get_secret_value=lambda: "p"),
+    )
+    PostgresStateStore.from_settings(cfg)
+    assert seen["dbname"] == "elo_test_crawler" and seen["connect_timeout"] == 10

@@ -10,6 +10,7 @@ import sys
 from collections.abc import Callable, Sequence
 
 from backend.crawler.clock import Clock, system_clock
+from backend.crawler.logsetup import configure_logging
 from backend.crawler.state import CrawlerStateStore
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ def main(
     parser = argparse.ArgumentParser(description="Clear the crawler hard stop (manual only).")
     parser.add_argument("--who", required=True, help="who is resetting the stop (logged)")
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO)
+    configure_logging("INFO")
     if store_factory is None:
         store_factory = _postgres_store_from_settings
     try:

@@ -15,6 +15,8 @@
   --price-check-border: #5a4826;
   --demand-tier: #f2c66d;
   --danger: #f28b82;
+  /* Counted mods in the verdict panel (mock-ups: rgba(110,168,254,0.12)). */
+  --highlight: rgba(110, 168, 254, 0.12);
 
   --radius-control: 8px;
   --radius-panel: 12px;
@@ -64,4 +66,9 @@ a:hover {
 code,
 pre {
   font-family: var(--font-mono);
+}
+/* Keyboard focus is always visible. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

@@ -29,3 +29,11 @@ export function splitSections(text: string): string[][] {
 export function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+/** A mod line as shown to the user: no roll range "(100-114)" and no "(implicit)" / "(fractured)" / ... suffix. */
+export function displayText(line: string): string {
+  return line
+    .replace(/\((?:-?\d+(?:\.\d+)?)-(?:-?\d+(?:\.\d+)?)\)/g, "")
+    .replace(/\s+\((?:implicit|fractured|crafted|enchant)\)$/, "")
+    .trim();
+}

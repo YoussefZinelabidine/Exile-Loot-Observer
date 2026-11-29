@@ -421,6 +421,19 @@ def test_fractured_core_mod_boost():
     assert "boost_fractured_core_mod" in v["reasons"] and v["result"] == "PRICE_CHECK"
 
 
+def test_class_level_low_data_caps_keep_like_the_node_flag():  # P2-38
+    d = clone(DAILY)
+    d["demand"]["Ring"]["arch:life-attack"]["low_data"] = True
+    v = score_item(golden("001-ring-keep-life-attack"), PATCH, d)
+    assert v["result"] == "PRICE_CHECK" and v["low_data"] is True
+    assert set(v["reasons"]) == {"keep_fit", "cap_low_data"}
+    assert v["best_buyer"] == "arch:life-attack"
+    # another class entry of the same node is unaffected, and absent means false
+    assert score_item(golden("001-ring-keep-life-attack"), PATCH, DAILY)["result"] == "KEEP"
+    d["demand"]["Ring"]["arch:life-attack"]["low_data"] = False
+    assert score_item(golden("001-ring-keep-life-attack"), PATCH, d)["result"] == "KEEP"
+
+
 # ---------------------------------------------------------------- market demand
 
 

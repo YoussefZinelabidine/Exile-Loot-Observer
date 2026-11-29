@@ -27,6 +27,8 @@ interface Candidate {
   node: DailyBuildNode;
   fit: number;
   counted: string[];
+  /** Too little data: the node is low_data, or this item class within the node is (P2-38). */
+  lowData: boolean;
   /** Distinct affixes (a hybrid affix counts once) holding a counted core stat; "≥ 2 core mods" means this (decision 29). */
   affixes: number;
   coreStats: Set<string>;
@@ -73,13 +75,42 @@ function uniquePrice(daily: DailyFile, name: string | null): number | null {
   return (plain ?? entries[0])?.chaos ?? null;
 }
 
+/** The verdict plus every candidate build with its fit (for the "Why?" panel). */
+export interface ScoreDetails {
+  verdict: Verdict;
+  builds: BuildSummary[];
+  /** Per mod, in the order of `parsed.mods`: passes the tier gate. */
+  mod_qualifies: boolean[];
+  /** Indexes of the fractured core mods behind a boost_fractured_core_mod verdict; [] otherwise. */
+  boost_mod_indexes: number[];
+}
+
+export interface BuildSummary {
+  id: string;
+  label: string;
+  accounts: number;
+  fit: number;
+  counted_stat_ids: string[];
+  low_data: boolean;
+  /** Fewer accounts than min_build_accounts. */
+  niche: boolean;
+}
+
 export function scoreItem(parsed: ScoreInput, patch: PatchFile, daily: DailyFile): Verdict {
+  return scoreItemDetailed(parsed, patch, daily).verdict;
+}
+
+export function scoreItemDetailed(parsed: ScoreInput, patch: PatchFile, daily: DailyFile): ScoreDetails {
   const { item, mods } = parsed;
   const unrecognised = parsed.unrecognised ?? [];
 
   // Special items: price lookup, not scored.
   if (item.rarity === "Unique") {
     return {
+      builds: [],
+      mod_qualifies: [],
+      boost_mod_indexes: [],
+      verdict: {
       result: "NOT_SCORED",
       best_buyer: null,
       fit: null,
@@ -87,6 +118,7 @@ export function scoreItem(parsed: ScoreInput, patch: PatchFile, daily: DailyFile
       reasons: withUnrecognised(["unique_price_lookup"], unrecognised),
       counted_stat_ids: [],
       special_price_chaos: uniquePrice(daily, item.name),
+      },
     };
   }
   // Item class or base not in the patch (or a class that is recognised but not scored): decision 32 / 33.
@@ -94,12 +126,17 @@ export function scoreItem(parsed: ScoreInput, patch: PatchFile, daily: DailyFile
   const baseInfo = patch.bases[item.base];
   if (!classInfo || !baseInfo || classInfo.scored === false) {
     return {
+      builds: [],
+      mod_qualifies: [],
+      boost_mod_indexes: [],
+      verdict: {
       result: "NOT_SCORED",
       best_buyer: null,
       fit: null,
       low_data: false,
       reasons: withUnrecognised(["unsupported_item"], unrecognised),
       counted_stat_ids: [],
+      },
     };
   }
 
@@ -146,6 +183,7 @@ export function scoreItem(parsed: ScoreInput, patch: PatchFile, daily: DailyFile
       node,
       fit: denom > 0 ? numer / denom : 0,
       counted,
+      lowData: node.low_data || nd.low_data === true,
       affixes: affixes.size,
       coreStats: new Set(core.map((m) => m.stat_id)),
     });
@@ -164,6 +202,7 @@ export function scoreItem(parsed: ScoreInput, patch: PatchFile, daily: DailyFile
   const topFit = Math.max(0, ...candidates.map((c) => c.fit)); // R9: best candidate's fit even when no buyer is named
 
   const reasons: VerdictReason[] = [];
+  let boostMods: number[] = [];
   let result: Verdict["result"];
   let buyer: Candidate | null = null;
   let fit = topFit;
@@ -182,7 +221,7 @@ export function scoreItem(parsed: ScoreInput, patch: PatchFile, daily: DailyFile
     buyer = best;
     result = "KEEP";
     reasons.push("keep_fit");
-    if (best.node.low_data) {
+    if (best.lowData) {
       result = "PRICE_CHECK";
       reasons.push("cap_low_data");
     }
@@ -203,7 +242,11 @@ export function scoreItem(parsed: ScoreInput, patch: PatchFile, daily: DailyFile
   } else {
     // R7: boosts, only when the result would be NO BUYER.
     const boosts: VerdictReason[] = [];
-    if (fracturedCoreBoost(mods, qualifying, buyers)) boosts.push("boost_fractured_core_mod");
+    const fracturedIdx = fracturedCoreMods(mods, qualifying, buyers);
+    if (fracturedIdx.length > 0) {
+      boosts.push("boost_fractured_core_mod");
+      boostMods = fracturedIdx;
+    }
     if (baseValueBoost(item, daily, t, need)) boosts.push("boost_base_value");
     if (craftingBoost(item, buyers)) boosts.push("boost_crafting_potential");
     if (boosts.length > 0) {
@@ -234,12 +277,25 @@ export function scoreItem(parsed: ScoreInput, patch: PatchFile, daily: DailyFile
   if (item.corrupted && openSlots > 0) reasons.push("corrupted_open_slots_ignored");
 
   return {
+    mod_qualifies: mods.map((m) => qualifying.get(m) === true),
+    boost_mod_indexes: result === "PRICE_CHECK" && reasons.includes("boost_fractured_core_mod") ? boostMods : [],
+    builds: [...candidates].sort(byFit).map((c) => ({
+      id: c.node.id,
+      label: c.node.label,
+      accounts: c.node.accounts,
+      fit: round4(c.fit),
+      counted_stat_ids: c.counted,
+      low_data: c.lowData,
+      niche: c.node.accounts < minAccounts,
+    })),
+    verdict: {
     result,
     best_buyer: buyer ? buyer.node.id : null,
     fit: round4(fit),
-    low_data: buyer ? buyer.node.low_data : false,
+    low_data: buyer ? buyer.lowData : false,
     reasons: withUnrecognised(reasons, unrecognised),
     counted_stat_ids: counted,
+    },
   };
 }
 
@@ -260,10 +316,14 @@ function withUnrecognised(reasons: VerdictReason[], unrecognised: string[]): Ver
 }
 
 /** R7: a qualifying fractured mod whose stat is core for a buyer-size build. */
-function fracturedCoreBoost(mods: ParsedMod[], qualifying: Map<ParsedMod, boolean>, buyers: Candidate[]): boolean {
-  return mods.some(
-    (m) => m.source === "fractured" && qualifying.get(m) && buyers.some((b) => m.stat_ids.some((id) => b.coreStats.has(id))),
-  );
+function fracturedCoreMods(mods: ParsedMod[], qualifying: Map<ParsedMod, boolean>, buyers: Candidate[]): number[] {
+  const out: number[] = [];
+  mods.forEach((m, i) => {
+    if (m.source === "fractured" && qualifying.get(m) && buyers.some((b) => m.stat_ids.some((id) => b.coreStats.has(id)))) {
+      out.push(i);
+    }
+  });
+  return out;
 }
 
 /** R7: base price >= base_value_min_chaos at item level >= base_value_min_ilvl. */
