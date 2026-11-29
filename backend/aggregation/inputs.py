@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from backend.aggregation.compute import CharacterObs, ItemObs, NaturalTable
 from backend.aggregation.params import AggParams
+from backend.common.eligibility import eligible_conditions
 from backend.common.models import (
     AggRun,
     Character,
@@ -146,7 +147,7 @@ def load_population(
     builds = session.execute(
         select(CharacterBuild, Character.account_hash)
         .join(Character, Character.id == CharacterBuild.character_id)
-        .where(CharacterBuild.run_id == run.id)
+        .where(CharacterBuild.run_id == run.id, *eligible_conditions(run.run_date))
         .order_by(CharacterBuild.character_id)
     ).all()
     chars = [

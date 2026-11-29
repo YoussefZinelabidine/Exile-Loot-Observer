@@ -444,6 +444,7 @@ def seed_run(factory, league: str, run_date: date, characters: list[tuple]):
                     character_name=cid,
                     class_="Witch",
                     level=90,
+                    last_seen_on_ladder=datetime(2026, 11, 23, tzinfo=UTC),
                 )  # fmt: skip
             )
             s.flush()
@@ -480,12 +481,17 @@ def test_run_aggregation_writes_every_table_and_completes(factory):
         ("agg-it-1", "agg-acc-1", ARCH, SKILL, [life, life]),
         ("agg-it-2", "agg-acc-2", ARCH, None, [plain, uniq]),
         ("agg-it-3", "agg-acc-3", "arch:es-spell", None, [life]),
+        # not eligible (P3-19): a private character and one last seen 15 days before the run
+        ("agg-it-6", "agg-acc-6", ARCH, None, [life]),
+        ("agg-it-7", "agg-acc-7", ARCH, None, [life]),
     ]
     run_id, nrun_id = seed_run(factory, "agg-it-league", date(2026, 11, 24), chars)
     pull, older = datetime(2026, 11, 24, 3, tzinfo=UTC), datetime(2026, 11, 23, 3, tzinfo=UTC)
     with factory() as s:
         for cid in ("agg-it-1", "agg-it-2", "agg-it-3"):
             s.get(Character, cid).last_seen_on_ladder = pull
+        s.get(Character, "agg-it-6").is_public = False
+        s.get(Character, "agg-it-7").last_seen_on_ladder = datetime(2026, 11, 9, tzinfo=UTC)
         for cid, seen in (("agg-it-4", pull), ("agg-it-5", older)):  # no gear fetched
             s.add(
                 Character(
@@ -551,7 +557,7 @@ def test_run_aggregation_writes_every_table_and_completes(factory):
                 .select_from(RawGear)
                 .where(RawGear.character_id.like("agg-it-%"))
             )
-            == 3
+            == 5  # ineligible characters keep their raw gear: nothing is deleted
         )
         assert (
             s.scalar(
@@ -559,7 +565,7 @@ def test_run_aggregation_writes_every_table_and_completes(factory):
                 .select_from(CharacterBuild)
                 .where(CharacterBuild.run_id == run_id)
             )
-            == 3
+            == 5
         )
         assert s.get(AggRun, run_id).status == "complete"
 

@@ -26,6 +26,7 @@ BASE_URL = "https://data.poe.re"
 FILES_PATH = "generated/poe1"
 ITEM_FILE = "item/Generated.Item.ENGLISH.min.json"
 STORED_ITEM_NAME = "Generated.Item.ENGLISH.min.json"
+META_NAME = "meta.json"  # {"patch", "commit"}: the commit is not part of the item file
 
 _SUM_LINE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$")
 
@@ -89,7 +90,8 @@ def import_poere(
             reason = f"scored item classes missing from poe.re: {', '.join(missing)}"
             alerts.send_alert(f"poe.re {patch} rejected ({reason}), keeping last good copy")
             return ImportResult(SOURCE, "rejected", patch, message=reason, commit=commit)
-        listing = store.commit(SOURCE, patch, {STORED_ITEM_NAME: data})
+        meta = json.dumps({"patch": patch, "commit": commit}).encode()
+        listing = store.commit(SOURCE, patch, {STORED_ITEM_NAME: data, META_NAME: meta})
     except ImporterError as exc:
         alerts.send_alert(f"poe.re import failed, keeping last good copy: {exc}")
         return ImportResult(SOURCE, "failed", patch, message=str(exc))
@@ -99,3 +101,13 @@ def import_poere(
 
 def load_items(store: DataStore, version: str) -> list[dict]:
     return parse_items(store.read(SOURCE, version, STORED_ITEM_NAME))
+
+
+def load_commit(store: DataStore, version: str) -> str | None:
+    """The upstream commit recorded at download time, or None (older downloads have no meta)."""
+    try:
+        meta = json.loads(store.read(SOURCE, version, META_NAME))
+    except (OSError, ValueError):
+        return None
+    commit = meta.get("commit") if isinstance(meta, dict) else None
+    return commit if isinstance(commit, str) else None

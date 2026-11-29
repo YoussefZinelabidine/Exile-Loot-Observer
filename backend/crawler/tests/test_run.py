@@ -7,7 +7,14 @@ import pytest
 from backend.common.models import Character, League
 from backend.crawler.run import CrawlRunner
 
-from .ggg_shapes import json_response, ladder_entry, ladder_page, make_client, standard_leagues
+from .ggg_shapes import (
+    json_response,
+    ladder_entry,
+    ladder_page,
+    league,
+    make_client,
+    standard_leagues,
+)
 
 
 class Server:
@@ -18,6 +25,8 @@ class Server:
         self.requests: list[httpx.Request] = []
         self.fail_ladder_with: int | None = None
         self.hits_429_on_leagues = False
+        self.ladder_calls = 0
+        self.fresh_ranks_each_pull = False
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.requests.append(req)
@@ -27,7 +36,9 @@ class Server:
             return json_response(self.leagues)
         if self.fail_ladder_with is not None:
             return httpx.Response(self.fail_ladder_with)
-        entries = [ladder_entry(r) for r in range(1, 6)]
+        self.ladder_calls += 1
+        base = 5 * (self.ladder_calls - 1) if self.fresh_ranks_each_pull else 0
+        entries = [ladder_entry(r) for r in range(base + 1, base + 6)]
         return json_response(ladder_page(entries))
 
     def paths(self) -> list[str]:
@@ -112,12 +123,55 @@ def test_pull_first_then_every_3_hours(pg_session, store, clock, server, salt) -
 
 
 def test_league_pick_failure_stops_and_alerts(pg_session, store, clock, server, salt) -> None:
-    server.leagues = [x for x in standard_leagues() if x["endAt"] is None]
+    server.leagues = [x for x in standard_leagues() if x["category"]["id"] == "Standard"]
     alerts: list[str] = []
     r = runner(pg_session, store, clock, server, salt, alerts)
     assert r.run_forever() == 1
     assert any("League pick failed" in a for a in alerts)
     assert server.paths() == ["/api/leagues"]
+
+
+NOT_CURRENT = "is not marked current by GGG; crawling continues"
+
+
+def test_a_current_league_sends_no_warning(pg_session, store, clock, server, salt) -> None:
+    alerts: list[str] = []
+    r = runner(pg_session, store, clock, server, salt, alerts)
+    r.run_cycle()
+    assert not any(NOT_CURRENT in a for a in alerts)
+
+
+@pytest.mark.parametrize(
+    "category", [{"id": "Coven"}, {"id": "Coven", "current": False}, None], ids=lambda c: str(c)
+)
+def test_a_league_not_marked_current_warns_once_and_carries_on(
+    pg_session, store, clock, server, salt, category
+) -> None:
+    server.leagues = [
+        league("Standard", category={"id": "Standard"}),
+        league("Covens", category=category, start_at=None),
+    ]
+    alerts: list[tuple[str, str]] = []
+
+    @contextmanager
+    def session_factory():
+        yield pg_session
+
+    r = CrawlRunner(
+        client=make_client(store, clock, server, []),
+        session_factory=session_factory,
+        salt=salt,
+        alert=lambda m, **k: alerts.append((m, k.get("level", ""))),
+        clock=clock,
+        sleep=clock.sleep,
+    )
+    first = r.run_cycle()
+    assert not first.stop  # carries on: here into the start pause of a new league
+    warnings = [a for a in alerts if NOT_CURRENT in a[0]]
+    assert warnings == [(f"League Covens {NOT_CURRENT}", "warning")]
+    clock.advance(48 * 3600)
+    second = r.run_cycle()
+    assert second.reason == "ok" and second.snapshot is not None  # the ladder pull still runs
 
 
 def test_refusal_429_stops_the_run_cleanly(pg_session, store, clock, server, salt) -> None:
@@ -411,3 +465,105 @@ def test_logs_never_contain_account_names_or_webhook(pg_session, store, clock, s
     text = "\n".join(records)
     assert "accountName" not in text and "Account1#1234" not in text
     assert "discord" not in text.lower()
+
+
+# ---- first-run caps ---------------------------------------------------------------------------
+
+
+def _capped_runner(pg_session, store, clock, server, salt, **kw):
+    from backend.crawler.fetcher import CharacterFetcher
+
+    from .ggg_shapes import char_response
+
+    pg_session.add(
+        League(
+            id="Covens",
+            realm="pc",
+            is_current=True,
+            first_seen=clock.now,
+            crawl_allowed_from=clock.now,
+        )
+    )
+    pg_session.commit()
+    inner = server.__call__
+
+    def handler(req):
+        if "character-window" in req.url.path:
+            server.requests.append(req)
+            return char_response(req.url.path, {"ok": True})
+        return inner(req)
+
+    @contextmanager
+    def factory():
+        yield pg_session
+
+    client = make_client(store, clock, handler, [])
+    fetcher = CharacterFetcher(
+        client=client, session_factory=factory, clock=clock, alert=lambda *a, **k: None
+    )
+    return CrawlRunner(
+        client=client,
+        session_factory=factory,
+        salt=salt,
+        fetcher=fetcher,
+        alert=lambda *a, **k: None,
+        clock=clock,
+        sleep=clock.sleep,
+        **kw,
+    )
+
+
+def _items_requests(server) -> int:
+    return server.paths().count("/character-window/get-items")
+
+
+def test_cap_reached_mid_snapshot_stops_fetching_and_exits_0(
+    pg_session, store, clock, server, salt
+) -> None:
+    r = _capped_runner(pg_session, store, clock, server, salt, max_characters=3)
+    assert r.run_forever() == 0  # no max_cycles: only the cap ends the run
+    assert _items_requests(server) == 3
+    assert server.paths().count("/character-window/get-passive-skills") == 3
+    assert server.paths().count("/api/ladders") == 1
+
+
+def test_cap_across_two_cycles(pg_session, store, clock, server, salt) -> None:
+    server.fresh_ranks_each_pull = True  # a different 5 characters on every pull
+    r = _capped_runner(pg_session, store, clock, server, salt, max_characters=7)
+    assert r.run_forever() == 0
+    assert server.paths().count("/api/ladders") == 2
+    assert _items_requests(server) == 7  # 5 in the first cycle, the remaining 2 in the second
+
+
+def test_cap_exactly_met_by_a_cycle_ends_the_run(pg_session, store, clock, server, salt) -> None:
+    r = _capped_runner(pg_session, store, clock, server, salt, max_characters=5)
+    assert r.run_forever() == 0
+    assert server.paths().count("/api/ladders") == 1 and _items_requests(server) == 5
+
+
+def test_no_caps_is_unchanged(pg_session, store, clock, server, salt) -> None:
+    server.fresh_ranks_each_pull = True
+    r = _capped_runner(pg_session, store, clock, server, salt)
+    assert r.run_forever(max_cycles=2) == 0
+    assert server.paths().count("/api/ladders") == 2
+    assert _items_requests(server) == 10
+
+
+def test_invalid_caps_are_refused(pg_session, store, clock, server, salt) -> None:
+    with pytest.raises(ValueError):
+        runner(pg_session, store, clock, server, salt, max_characters=0)
+    from backend.crawler.run import main
+
+    for argv in (["--max-characters", "0"], ["--max-cycles", "-1"], ["--max-characters", "x"]):
+        with pytest.raises(SystemExit) as exc:
+            main(argv)
+        assert exc.value.code == 2
+
+
+def test_parse_args_defaults_and_values() -> None:
+    from backend.crawler.run import parse_args
+
+    none = parse_args([])
+    assert none.max_cycles is None and none.max_characters is None
+    both = parse_args(["--max-cycles", "1", "--max-characters", "200"])
+    assert both.max_cycles == 1 and both.max_characters == 200

@@ -34,14 +34,18 @@ def record_result(session: Session, result: ImportResult) -> DataVersion | None:
     return row
 
 
-def activate(session: Session, source: str, version: str) -> DataVersion:
+def activate(session: Session, source: str, version: str, *, explicit: bool = False) -> DataVersion:
     """Make ``version`` the single active row of ``source`` (decision 36).
 
-    The previous active row goes back to ``staged``, so rolling back is ``activate`` on it.
+    The previous active row goes back to ``staged``, so rolling back is ``activate`` on it. With
+    ``explicit`` (a named version) moving to an older version (earlier ``fetched_at``), the
+    previous active row becomes ``rolled_back`` instead; plain activation never picks such a row,
+    naming it explicitly does.
     """
     row = session.get(DataVersion, (source, version))
-    if row is None or row.status not in ("staged", "active"):
-        raise ValueError(f"{source} {version} is not a staged or active version")
+    allowed = ("staged", "active", "rolled_back") if explicit else ("staged", "active")
+    if row is None or row.status not in allowed:
+        raise ValueError(f"{source} {version} is not an activatable version")
     for other in session.scalars(
         select(DataVersion).where(
             DataVersion.source == source,
@@ -49,7 +53,8 @@ def activate(session: Session, source: str, version: str) -> DataVersion:
             DataVersion.version != version,
         )
     ):
-        other.status = "staged"
+        older = explicit and row.fetched_at < other.fetched_at
+        other.status = "rolled_back" if older else "staged"
     row.status = "active"
     session.flush()
     return row

@@ -3,7 +3,9 @@
 For the owner / orchestrator only, run after explicit approval; no code path may import this
 module (a test checks that) and the tests never run it against GGG.
 
-Do not run it within the first 48 hours of a league launch (the crawler itself pauses then).
+Do not run it within the first 48 hours of a league launch (the crawler itself pauses then):
+right after the league pick the run stops, sending no ladder or character request, when the picked
+league has no start date or started less than 48 hours ago (`summary.json` is still written).
 
 It sends AT MOST 6 requests through the safe client (Postgres state store from the settings):
 1 leagues request, 1 ladder page (offset 0, limit 200) for the picked league, and `get-items` plus
@@ -31,12 +33,19 @@ from urllib.parse import quote, quote_plus
 
 import httpx
 
+from backend.crawler.clock import Clock, system_clock
 from backend.crawler.endpoints import resolve_endpoint
 from backend.crawler.errors import CrawlerError, UnexpectedResponseError
 from backend.crawler.fetcher import ITEMS_URL, PASSIVES_URL
 from backend.crawler.http_client import SafeHttpClient
 from backend.crawler.ladder import LADDER_URL, PAGE_SIZE, _parse_entry
-from backend.crawler.leagues import LEAGUES_URL, LeaguePickError, parse_leagues, pick_league
+from backend.crawler.leagues import (
+    LEAGUES_URL,
+    NEW_LEAGUE_PAUSE,
+    LeaguePickError,
+    parse_leagues,
+    pick_league,
+)
 from backend.crawler.logsetup import configure_logging
 from backend.crawler.state import CrawlerStateStore
 
@@ -336,7 +345,7 @@ def _ladder_shape(body: Any) -> dict[str, Any]:
     }
 
 
-def run_smoke(client: SafeHttpClient, out_dir: Path) -> SmokeResult:
+def run_smoke(client: SafeHttpClient, out_dir: Path, *, clock: Clock = system_clock) -> SmokeResult:
     """Run the capped smoke test; see the module docstring."""
     out_dir.mkdir(parents=True, exist_ok=True)
     capped = _CappedClient(client)
@@ -382,6 +391,14 @@ def run_smoke(client: SafeHttpClient, out_dir: Path) -> SmokeResult:
             raise UnexpectedResponseError(f"leagues returned HTTP {resp.status_code}")
         picked = pick_league(parse_leagues(body))
         shapes["picked_league"] = {"id": picked.id, "start_at_present": picked.start_at is not None}
+
+        # 1b. never crawl a league in its first 48 hours (or one with no start date)
+        if picked.start_at is None:
+            result.stopped_because = "league has no start date"
+            return result
+        if clock() - picked.start_at < NEW_LEAGUE_PAUSE:
+            result.stopped_because = "league started less than 48 h ago"
+            return result
 
         # 2. one ladder page
         params = {"id": picked.id, "offset": "0", "limit": str(PAGE_SIZE)}

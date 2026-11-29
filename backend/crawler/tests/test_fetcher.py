@@ -411,3 +411,18 @@ def test_failing_trees_do_not_starve_full_fetches(pg_session, store, clock, fake
         "Hero9",
         "Hero10",
     ]
+
+
+def test_max_characters_caps_one_fetch_call(pg_session, store, clock, fake) -> None:
+    entries = add_chars(pg_session, clock, 5)
+    f = make_fetcher(pg_session, store, clock, fake)
+    out = f.fetch(snapshot(entries, clock), max_characters=2)
+    assert out.cap_reached and out.attempted == 2 and out.stored_full == 2
+    assert len(fake.requests) == 4
+
+
+def test_no_max_characters_fetches_everything(pg_session, store, clock, fake) -> None:
+    entries = add_chars(pg_session, clock, 5)
+    f = make_fetcher(pg_session, store, clock, fake)
+    out = f.fetch(snapshot(entries, clock))
+    assert not out.cap_reached and out.stored_full == 5

@@ -241,7 +241,7 @@ describe("messages", () => {
   it("unsupported language", () => {
     show(game("008-french-client-unsupported"));
     expect(stateOf()).toBe("unsupported_language");
-    expect(screen.getByText(/English game client only/)).toBeTruthy();
+    expect(screen.getByText(/ELO currently supports the English client/)).toBeTruthy();
   });
 
   it("not an item", () => {

@@ -81,7 +81,7 @@ export const UNSUPPORTED_TEXT = "ELO can't score this kind of item yet.";
 
 const ERROR_TEXT: Record<ErrorCode, string> = {
   unidentified: "Identify this item first: its mods are hidden until it is identified.",
-  unsupported_language: "ELO reads the English game client only. Switch the game language to English and copy the item again.",
+  unsupported_language: "ELO currently supports the English client only. Switch the game language to English and copy the item again.",
   not_an_item: "That doesn't look like a Path of Exile item. In game, point at an item, press Ctrl+C and paste it here.",
 };
 

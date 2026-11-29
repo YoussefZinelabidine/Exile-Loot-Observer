@@ -1,34 +1,66 @@
-"""Hand-written GGG responses in the documented shapes (replace with recordings later)."""
+"""GGG responses in the recorded shapes (first live smoke test, 2026-11-29), plus loaders for the
+sanitised recordings in `fixtures/recordings/`."""
 
+import hashlib
+import json
 from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import httpx
 
 from backend.crawler.http_client import SafeHttpClient
 from backend.crawler.state import CrawlerStateStore
 
+RECORDINGS_DIR = Path(__file__).parent / "fixtures" / "recordings"
+
 LADDER_HEADERS = {
     "X-Rate-Limit-Policy": "ladder-view",
     "X-Rate-Limit-Rules": "Ip",
-    "X-Rate-Limit-Ip": "5:5:10,10:10:60",
-    "X-Rate-Limit-Ip-State": "1:5:0,1:10:0",
+    "X-Rate-Limit-Ip": "5:5:10,10:10:30,15:10:300",
+    "X-Rate-Limit-Ip-State": "1:5:0,1:10:0,1:10:0",
 }
+ITEMS_RATE_LIMIT = "30:60:120,90:1800:600,180:7200:3600"
+PASSIVES_RATE_LIMIT = "15:60:120,90:1800:600,180:7200:3600"
+
+
+def recording(name: str) -> dict[str, Any]:
+    """Load a recorded response: `{url, params, status, headers, body}` (name without `.json`)."""
+    return json.loads((RECORDINGS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def synthetic_id(n: int) -> str:
+    """The synthetic 64-hex id used in the recordings: sha256 of `fixture-<n>`."""
+    return hashlib.sha256(f"fixture-{n}".encode()).hexdigest()
+
+
+SYNTHETIC_IDS = frozenset(synthetic_id(n) for n in range(1, 1000))
+
+
+_CHALLENGE = {"id": "Coven", "current": True}
+_PERMANENT = {"id": "Standard"}
 
 
 def league(
     id: str,
     *,
-    end_at: str | None = "2027-03-01T20:00:00Z",
+    end_at: str | None = None,
     rules: tuple[str, ...] = (),
     realm: str = "pc",
     start_at: str | None = "2026-11-20T20:00:00Z",
+    category: dict | None = _CHALLENGE,
 ) -> dict:
-    data = {
+    """A league entry as GGG sends it: `endAt` is null even for challenge leagues; challenge
+    leagues carry `category {id, current: true}`, permanent ones `{id: "Standard"}`.
+    Pass `category=None` to leave the key out."""
+    data: dict[str, Any] = {
         "id": id,
         "realm": realm,
         "endAt": end_at,
         "rules": [{"id": r, "name": r, "description": r} for r in rules],
     }
+    if category is not None:
+        data["category"] = dict(category)
     if start_at is not None:
         data["startAt"] = start_at
     return data
@@ -38,14 +70,14 @@ def standard_leagues(
     challenge: str = "Covens", start_at: str | None = "2026-11-20T20:00:00Z"
 ) -> list[dict]:
     return [
-        league("Standard", end_at=None),
-        league("Hardcore", end_at=None, rules=("Hardcore",)),
-        league("SSF Standard", end_at=None, rules=("NoParties",)),
+        league("Standard", category=_PERMANENT, start_at=None),
+        league("Hardcore", rules=("Hardcore",), category=_PERMANENT, start_at=None),
+        league("SSF Standard", rules=("NoParties",), category=_PERMANENT, start_at=None),
         league(challenge, start_at=start_at),
         league(f"Hardcore {challenge}", rules=("Hardcore",)),
         league(f"SSF {challenge}", rules=("NoParties",)),
         league(f"HC SSF {challenge}", rules=("Hardcore", "NoParties")),
-        league("Ruthless", end_at=None, rules=("HardMode",)),
+        league("Ruthless", rules=("HardMode",), category=_PERMANENT, start_at=None),
         league(f"Ruthless {challenge}", rules=("HardMode",)),
     ]
 
@@ -102,12 +134,11 @@ def char_response(path: str, body, status: int = 200) -> httpx.Response:
         if path.endswith("get-items")
         else "backend-character-request-limit"
     )
-    hits = "30:60:60,90:1800:300,180:7200:1800" if "item" in policy else "15:60:60,90:1800:300"
     headers = {
         "X-Rate-Limit-Policy": policy,
         "X-Rate-Limit-Rules": "Ip",
-        "X-Rate-Limit-Ip": hits,
-        "X-Rate-Limit-Ip-State": "1:60:0,1:1800:0" + (",1:7200:0" if "item" in policy else ""),
+        "X-Rate-Limit-Ip": ITEMS_RATE_LIMIT if "item" in policy else PASSIVES_RATE_LIMIT,
+        "X-Rate-Limit-Ip-State": "1:60:0,1:1800:0,1:7200:0",
     }
     if isinstance(body, (bytes, str)):
         return httpx.Response(status, content=body, headers=headers)

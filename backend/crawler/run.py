@@ -6,11 +6,23 @@ plugs into `on_snapshot` below. Any refusal from the safe client (breaker, hard 
 rate limit, unknown endpoint, missing contact info) ends the run cleanly; nothing retries around
 the client.
 
+First run with caps (they can only lower usage; the daily budget, limiter, breaker and hard
+stop still apply first):
+
+    python -m backend.crawler.run --max-cycles 1 --max-characters 200
+
+`--max-cycles N` stops after N cycles. `--max-characters N` stops fetching once this process has
+fetched N characters in total (one character = get-items + get-passive-skills, as the daily
+budget counts it; a tree-only retry also counts as one). The current cycle finishes normally and
+the process exits 0. With no flags the behaviour is unchanged.
+
 Exit codes: 1 = the run was stopped by a refusal (never restart it automatically), 0 = stopped by
-`max_cycles` or Ctrl+C. Under systemd set `RestartPreventExitStatus=1` so a refusal is never
-restarted by itself. Database errors are not caught: they crash the process (fail closed).
+`max_cycles`, `max_characters` or Ctrl+C. Under systemd set `RestartPreventExitStatus=1` so a
+refusal is never restarted by itself. Database errors are not caught: they crash the process
+(fail closed).
 """
 
+import argparse
 import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -77,7 +89,10 @@ class CrawlRunner:
         interval: timedelta = LADDER_INTERVAL,
         max_unexpected_cycles: int = MAX_UNEXPECTED_CYCLES,
         max_fetch_stop_cycles: int = MAX_FETCH_STOP_CYCLES,
+        max_characters: int | None = None,
     ) -> None:
+        if max_characters is not None and max_characters < 1:
+            raise ValueError("max_characters must be at least 1")
         self._client = client
         self._session_factory = session_factory
         self._salt = salt
@@ -93,6 +108,11 @@ class CrawlRunner:
         self._unexpected_streak = 0
         self._max_fetch_stops = max_fetch_stop_cycles
         self._fetch_stop_streak = 0
+        self._max_characters = max_characters
+        self._characters_fetched = 0
+
+    def _cap_reached(self) -> bool:
+        return self._max_characters is not None and self._characters_fetched >= self._max_characters
 
     def run_cycle(self) -> CycleResult:
         """One cycle: leagues -> pick -> sync -> (if allowed) ladder pull -> character fetching."""
@@ -101,6 +121,11 @@ class CrawlRunner:
         try:
             leagues = fetch_leagues(self._client)
             picked = pick_league(leagues)
+            if picked.current is not True:
+                self._alert(
+                    f"League {picked.id} is not marked current by GGG; crawling continues",
+                    level="warning",
+                )
             with self._session_factory() as session:
                 state = sync_leagues(session, picked, now=self._clock(), alert=self._alert)
                 if not state.can_crawl:
@@ -116,7 +141,15 @@ class CrawlRunner:
             if self._on_snapshot is not None:
                 self._on_snapshot(snapshot)
             if self._fetcher is not None:
-                fetch_outcome = self._fetcher.fetch(snapshot, deadline=started + self._interval)
+                remaining = (
+                    None
+                    if self._max_characters is None
+                    else self._max_characters - self._characters_fetched
+                )
+                fetch_outcome = self._fetcher.fetch(
+                    snapshot, deadline=started + self._interval, max_characters=remaining
+                )
+                self._characters_fetched += fetch_outcome.attempted
         except LeaguePickError as exc:
             self._alert(f"League pick failed, crawler stopped: {exc}", level="error")
             return CycleResult(True, f"league pick: {exc}")
@@ -139,7 +172,7 @@ class CrawlRunner:
         )
 
     def run_forever(self, *, max_cycles: int | None = None) -> int:
-        """Run cycles until a refusal (exit code 1) or `max_cycles` (exit code 0)."""
+        """Run cycles until a refusal (exit code 1) or `max_cycles` / the character cap (exit 0)."""
         cycles = 0
         while max_cycles is None or cycles < max_cycles:
             started = self._clock()
@@ -167,6 +200,13 @@ class CrawlRunner:
                     level="error",
                 )
                 return 1
+            if self._cap_reached():
+                logger.info(
+                    "Character cap reached (%d of %d); stopping",
+                    self._characters_fetched,
+                    self._max_characters,
+                )
+                return 0
             if max_cycles is not None and cycles >= max_cycles:
                 break
             wait = (started + self._interval - self._clock()).total_seconds()
@@ -175,8 +215,28 @@ class CrawlRunner:
         return 0
 
 
-def main() -> int:
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="python -m backend.crawler.run", description="Run the ELO crawler."
+    )
+    parser.add_argument("--max-cycles", type=_positive_int, default=None, metavar="N")
+    parser.add_argument("--max-characters", type=_positive_int, default=None, metavar="N")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
     """Build the production objects from the settings and run until stopped."""
+    args = parse_args(argv)
     from importlib.metadata import PackageNotFoundError, version
 
     from backend.common.config import get_settings, require_account_hash_salt
@@ -201,9 +261,10 @@ def main() -> int:
         session_factory=session_scope,
         salt=require_account_hash_salt(settings),
         fetcher=CharacterFetcher(client=client, session_factory=session_scope),
+        max_characters=args.max_characters,
     )
     try:
-        return runner.run_forever()
+        return runner.run_forever(max_cycles=args.max_cycles)
     except KeyboardInterrupt:
         return 0
     finally:

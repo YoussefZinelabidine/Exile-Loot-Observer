@@ -80,7 +80,7 @@ def all_text(out: Path) -> str:
 
 def test_happy_path_sends_six_requests_and_saves_sanitised_files(store, clock, tmp_path) -> None:
     gg = Gg()
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert result.ok and result.requests_sent == 6
     assert gg.paths() == [
         "/api/leagues",
@@ -115,7 +115,7 @@ def test_happy_path_sends_six_requests_and_saves_sanitised_files(store, clock, t
 
 
 def test_summary_reports_policies_and_shapes(store, clock, tmp_path) -> None:
-    smoke.run_smoke(make(store, clock, Gg()), tmp_path)
+    smoke.run_smoke(make(store, clock, Gg()), tmp_path, clock=clock)
     summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
     assert summary["requests_sent"] == 6 and summary["request_cap"] == 6
     assert summary["policies_seen"]["leagues"] == "ladder-view"
@@ -123,7 +123,8 @@ def test_summary_reports_policies_and_shapes(store, clock, tmp_path) -> None:
     assert summary["policies_seen"]["passives"] == "backend-character-request-limit"
     assert all(summary["policies_match"].values())
     shapes = summary["shapes"]
-    assert shapes["leagues"]["is_list"] and shapes["leagues"]["start_at_present_in_all"] is True
+    # Permanent leagues carry no startAt in the real response; the challenge league does.
+    assert shapes["leagues"]["is_list"] and shapes["leagues"]["start_at_present_in_all"] is False
     assert shapes["picked_league"] == {"id": "Covens", "start_at_present": True}
     assert shapes["ladder"]["has_total_int"] and shapes["ladder"]["entries_is_list"]
     assert (
@@ -134,7 +135,7 @@ def test_summary_reports_policies_and_shapes(store, clock, tmp_path) -> None:
 
 def test_only_first_two_public_characters_are_fetched(store, clock, tmp_path) -> None:
     gg = Gg(public=(False, True, True))
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert result.ok and result.requests_sent == 6
     fetched = [r.url.params["character"] for r in gg.requests if "character-window" in r.url.path]
     assert fetched == ["HeroTwoSecret", "HeroTwoSecret", "OtherHero", "OtherHero"]
@@ -143,7 +144,7 @@ def test_only_first_two_public_characters_are_fetched(store, clock, tmp_path) ->
 
 def test_fewer_than_two_public_characters(store, clock, tmp_path) -> None:
     gg = Gg(public=(False, False, True))
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert result.ok and result.requests_sent == 4
 
 
@@ -169,7 +170,7 @@ def test_total_cap_is_hard_coded() -> None:
 
 def test_429_mid_run_stops_without_retry(store, clock, tmp_path) -> None:
     gg = Gg(fail_path="get-passive-skills")
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert not result.ok and "RateLimitedError" in result.stopped_because
     assert result.requests_sent == 4  # leagues, ladder, items, the failing passives
     assert len(gg.requests) == 4
@@ -180,7 +181,7 @@ def test_429_mid_run_stops_without_retry(store, clock, tmp_path) -> None:
 
 def test_non_200_stops_and_saves_the_answer(store, clock, tmp_path) -> None:
     gg = Gg(fail_path="get-items", status=500)
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert not result.ok and result.requests_sent == 3
     saved = json.loads((tmp_path / "03-items-char1.json").read_text(encoding="utf-8"))
     assert saved["status"] == 500
@@ -188,21 +189,62 @@ def test_non_200_stops_and_saves_the_answer(store, clock, tmp_path) -> None:
 
 def test_leagues_failure_stops_after_one_request(store, clock, tmp_path) -> None:
     gg = Gg(fail_path="/api/leagues", status=503)
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert not result.ok and result.requests_sent == 1
 
 
 def test_league_pick_failure_stops_after_one_request(store, clock, tmp_path) -> None:
     gg = Gg()
     gg.leagues = [x for x in gg.leagues if x["id"] in ("Standard", "Hardcore")]
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert not result.ok and "league pick" in result.stopped_because and len(gg.requests) == 1
+
+
+def test_a_league_younger_than_48_hours_stops_after_the_leagues_request(
+    store, clock, tmp_path
+) -> None:
+    gg = Gg()
+    gg.leagues = standard_leagues("Covens", start_at="2026-11-23T12:30:00Z")  # 47.5 h before
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
+    assert not result.ok and result.stopped_because == "league started less than 48 h ago"
+    assert result.requests_sent == 1 and gg.paths() == ["/api/leagues"]
+    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    assert summary["stopped_because"] == "league started less than 48 h ago"
+    assert summary["requests_sent"] == 1
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["01-leagues.json", "summary.json"]
+
+
+def test_a_league_exactly_48_hours_old_may_be_smoke_tested(store, clock, tmp_path) -> None:
+    gg = Gg()
+    gg.leagues = standard_leagues("Covens", start_at="2026-11-22T12:00:00Z")  # exactly 48 h
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
+    assert result.ok and result.requests_sent == 6
+
+
+def test_a_league_without_a_start_date_stops_after_the_leagues_request(
+    store, clock, tmp_path
+) -> None:
+    gg = Gg()
+    gg.leagues = standard_leagues("Covens", start_at=None)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
+    assert not result.ok and result.stopped_because == "league has no start date"
+    assert result.requests_sent == 1 and gg.paths() == ["/api/leagues"]
+    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    assert summary["stopped_because"] == "league has no start date"
+
+
+def test_the_48_hour_guard_uses_the_injected_clock(store, clock, tmp_path) -> None:
+    gg = Gg()
+    gg.leagues = standard_leagues("Covens", start_at="2026-11-20T20:00:00Z")
+    clock.now = clock.now.replace(day=21)  # one day after the start
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
+    assert result.stopped_because == "league started less than 48 h ago"
 
 
 def test_open_breaker_stops_before_any_request(store, clock, tmp_path) -> None:
     store.trip_breaker(clock.now + timedelta(hours=1), "earlier")
     gg = Gg()
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert not result.ok and gg.requests == []
 
 
@@ -313,7 +355,7 @@ def test_no_code_path_uses_smoke() -> None:
 def test_unexpected_ladder_shapes_are_saved_as_descriptions_only(store, clock, tmp_path, shape):
     gg = Gg()
     gg.ladder_override = shape
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert not result.ok  # no entries list: the run stops after the ladder request
     assert result.requests_sent == 2
     text = all_text(tmp_path)
@@ -335,7 +377,7 @@ def test_ladder_file_is_an_allowlist(store, clock, tmp_path) -> None:
     entries[0]["character"]["secretNote"] = "private text"
     entries[0]["guild"] = {"name": "SecretGuild"}
     gg.ladder_override = {"total": 1, "cached_since": "2026-01-01", "entries": entries, "x": [1]}
-    smoke.run_smoke(make(store, clock, gg), tmp_path)
+    smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     text = all_text(tmp_path)
     for leaked in ("private text", "SecretGuild", 'secretNote": "private'):
         assert leaked not in text
@@ -354,7 +396,7 @@ def test_name_variants_case_and_encoding_are_scrubbed(store, clock, tmp_path) ->
         "link": "https://x/?a=SecretAcct1%239999&b=heroonesecret&c=HeroOneSecret",
         "plus": "Secret+Acct",
     }
-    smoke.run_smoke(make(store, clock, gg), tmp_path)
+    smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     text = all_text(tmp_path).lower()
     assert "secretacct1" not in text and "heroonesecret" not in text
     assert "%239999" not in text
@@ -373,7 +415,7 @@ def test_sanitiser_registers_base_name_and_encodings() -> None:
 def test_a_non_object_200_answer_stops_the_run(store, clock, tmp_path, bad_body) -> None:
     gg = Gg()
     gg.items_body = bad_body
-    result = smoke.run_smoke(make(store, clock, gg), tmp_path)
+    result = smoke.run_smoke(make(store, clock, gg), tmp_path, clock=clock)
     assert not result.ok and "not a JSON object" in result.stopped_because
     assert result.requests_sent == 3
 

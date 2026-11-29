@@ -245,6 +245,8 @@ def test_missing_scored_classes_listed():
     items = poere.parse_items(fx("poere", "Generated.Item.ENGLISH.min.json"))
     missing = checks.missing_scored_classes(items)
     assert missing == sorted(set(checks.SCORED_CLASSES) - {"Ring", "Amulet"})
+    assert "Bow" in missing and "Two Hand Sword" in missing  # weapons are scored classes too
+    assert "Cluster Jewel" not in checks.SCORED_CLASSES  # listed but never scored
     assert checks.missing_scored_classes(items, {"Ring": "Rings"}) == []
 
 

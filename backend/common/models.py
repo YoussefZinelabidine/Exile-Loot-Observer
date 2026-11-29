@@ -92,7 +92,8 @@ class DataVersion(Base):
             "source IN ('repoe', 'poere', 'skilltree', 'poeninja')", name="ck_data_versions_source"
         ),
         CheckConstraint(
-            "status IN ('staged', 'active', 'rejected')", name="ck_data_versions_status"
+            "status IN ('staged', 'active', 'rejected', 'rolled_back')",
+            name="ck_data_versions_status",
         ),
     )
 

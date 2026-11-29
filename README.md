@@ -35,6 +35,12 @@ pnpm tauri dev
 
 Copy `.env.example` to `.env` and fill in the values. `.env` is never committed.
 
+## Licence
+
+ELO's code is released under the [MIT License](LICENSE).
+
+The data ELO uses keeps its own terms: RePoE data under its project's terms; poe.re's generated stash-search fragments under poe.re's data terms (credited; free for small, free tools); Path of Exile game data belongs to Grinding Gear Games. poe.re's own code (AGPL-3.0) is not used. Code reused from Awakened PoE Trade (MIT), if any, keeps its licence notice next to it.
+
 ## Credits and notices
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.

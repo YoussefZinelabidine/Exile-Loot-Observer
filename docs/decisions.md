@@ -97,6 +97,33 @@ Numbers refer to the questions in `docs/jobs/P2-overview.md`; every recommended 
 | P2-41 | GGG is not accepting new OAuth applications (owner contacted them, 2026-11-29). ELO proceeds without OAuth: ladder and character data from the public website endpoints (unchanged), validation (Phase 5) via low-volume overnight trade-site searches through the shared limiter. No workarounds (no borrowed credentials, proxies, extra accounts or scraping of off-limits data). Re-apply if GGG reopens applications |
 | P2-note | `GGG_ACCOUNT_ID` in `.env` is not read by any code; the crawler stays logged out. The OAuth client ID/secret go in `.env` under `ELO_` names once approved |
 
+### Phase 3 decisions (owner accepted all recommendations, 2026-11-29)
+
+Every recommended answer in `docs/jobs/P3-overview.md` (questions 1–12) was accepted: fine-grained token on the data repo only (`ELO_GITHUB_TOKEN`); pipeline on the dev PC for now; crawler continuous + daily 04:00 UTC classify → aggregate → build → publish; daily file over 500 KB → not published, keep previous, alert; all rare-able classes scored, cluster jewels listed as not scored; empty `base_values` / `special_prices` until Phase 4; game detected by foreground process name every 500 ms and on hotkey; one copy per 500 ms, 500 ms wait, clipboard restored; bubble hides after 30 px or 4 s; panel next to the cursor on the game monitor, closes on Esc / other hotkey / focus loss; hotkeys fixed to Ctrl+D / Ctrl+Shift+D this phase; first end-to-end run = smoke test, then 1 ladder pull + 200 characters, then one published snapshot.
+
+| # | Decision |
+| --- | --- |
+| P3-13 | Esc closes the panel through a global Esc shortcut registered only while the panel is open; the overlay never takes keyboard focus from the game |
+| P3-14 | ~~The overlay controller runs in the main window~~ — superseded by P3-15 |
+| P3-15 | (owner, after the P3-F1 review) The time-critical copy flow is one Rust command (`overlay_copy_item`): throttle, strict "game is foreground" check right before SendInput, one Ctrl+C (fresh key-down only, correct modifier handling), wait for item text, clipboard restore with retries. The foreground watcher is in Rust and pushes events. The overlay window renders and keeps the UI state; the main window tells it when a new snapshot is loaded. Not affected by WebView timer throttling |
+
+| P3-15a | (orchestrator, safety) When sending Ctrl+C the overlay may release a held Shift but never presses a key again on the player's behalf; the overlay window never becomes foreground (WS_EX_NOACTIVATE), so only the PoE process counts as "the game" |
+| P3-16 | The patch file is rebuilt and republished only when the RePoE or poe.re version changes; daily runs publish only the daily file (plus the manifest) |
+| P3-18 | Nightly task pinned to 04:00 UTC ("Synchronize across time zones"); the recipe notes it runs only while logged on unless given the Windows password |
+| P3-19 | Classification and aggregation use only public characters seen on the ladder in the last 14 days |
+| P3-20 | After publishing, the previous generation of snapshot files is kept until the next publish |
+| P3-21 | (orchestrator, from the P3-B3 review) Published data files are content-named (`patch-<game_patch>-<sha8>.json.gz`, `daily-<date>-<sha8>.json.gz`); an asset the live manifest names is never deleted or overwritten; "patch changed" = hash of the patch document without `built_at` differs from the published manifest's patch entry |
+| P3-22 | ELO is fully open source under the MIT License (owner, 2026-11-29); the code repository will be made public by the owner. `ELO_PROJECT_URL` = the public code repository |
+| P3-23 | Snapshots stay in a separate public `elo-data` repository (P2-20 confirmed), so the publishing token can only touch snapshot files |
+| P3-17 | Backend tests validate built snapshot files with the JSON Schemas themselves (`jsonschema`, dev dependency), in addition to the generated models |
+| P3-24 | After the first live smoke test (2026-11-29, 6 requests, all 200, policies match): job P3-R1 adds trimmed, anonymised recordings as crawler test fixtures; the smoke script stops after the leagues request when the picked league started less than 48 h ago (or has no `startAt`); a picked league whose `category.current` is not true raises a warning alert but crawling continues |
+| P3-25 | Job P3-R2 (owner accepted all recommendations, 2026-11-29): `importers.run` records downloads in `data_versions`; activation is a manual command `python -m backend.importers.activate` (patch cross-check first, `--dry-run`, rollback by `--source/--version`); `python -m backend.simulator` runs at full precision by default, and a `--samples` trial run below the default is stored only with `--store`; `backend.crawler.run` gains `--max-cycles` and `--max-characters` caps for the first run (no flags = unchanged) |
+| P3-26 | Rollback of RePoE / poe.re (owner, 2026-11-29): `importers.activate` accepts repeated `--source/--version` pairs, so both move together in one cross-checked step; a single-source RePoE or poe.re rollback stays refused when it would mismatch the other; skill tree can be rolled back alone |
+| P3-27 | (owner, from the P3-R2 review) `importers.run` records an `unchanged` version as `staged` when it has no `data_versions` row yet (file hashes rebuilt from disk), so a failed or missing record never blocks activation |
+| P3-28 | (owner, from the P3-R2 review) A version demoted by a rollback gets status `rolled_back` (migration 0003 widens `ck_data_versions_status`); plain `activate` skips it; naming it with `--source/--version` activates it again |
+
+Windows SDK still not installed (checked 2026-11-29): the overlay's Rust (Windows API) part waits for it; its TypeScript part starts now.
+
 ## Open questions (not decided yet)
 
 4. Plain Ctrl+C vs Ctrl+Alt+C for the advanced item format in 3.30 (needs an in-game check). Seed fixtures use the advanced format.

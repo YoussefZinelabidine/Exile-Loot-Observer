@@ -6,6 +6,10 @@ import { svelteTesting } from "@testing-library/svelte/vite";
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],
   clearScreen: false,
+  build: {
+    // Two windows: the main app and the overlay (src-tauri/tauri.conf.json, window "overlay").
+    rollupOptions: { input: { main: "index.html", overlay: "overlay.html" } },
+  },
   server: {
     port: 1420,
     strictPort: true,

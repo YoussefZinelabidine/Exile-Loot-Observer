@@ -1,0 +1,394 @@
+{
+  "body": [
+    {
+      "category": {
+        "id": "Standard"
+      },
+      "delveEvent": true,
+      "description": "The default game mode.",
+      "endAt": null,
+      "id": "Standard",
+      "name": "Standard",
+      "realm": "pc",
+      "registerAt": "2019-09-06T19:00:00Z",
+      "rules": [],
+      "startAt": "2013-01-23T21:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/Standard"
+    },
+    {
+      "category": {
+        "id": "Standard"
+      },
+      "delveEvent": true,
+      "description": "A character killed in the Hardcore league is moved to the Standard league.",
+      "endAt": null,
+      "id": "Hardcore",
+      "name": "Hardcore",
+      "realm": "pc",
+      "registerAt": "2019-09-06T19:00:00Z",
+      "rules": [
+        {
+          "description": "A character killed in Hardcore is moved to its parent league.",
+          "id": "Hardcore",
+          "name": "Hardcore"
+        }
+      ],
+      "startAt": "2013-01-23T21:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/Hardcore"
+    },
+    {
+      "category": {
+        "id": "Standard"
+      },
+      "delveEvent": true,
+      "description": "SSF Standard",
+      "endAt": null,
+      "id": "Solo Self-Found",
+      "name": "Solo Self-Found",
+      "realm": "pc",
+      "registerAt": "2019-09-06T19:00:00Z",
+      "rules": [
+        {
+          "description": "You may not party in this league.",
+          "id": "NoParties",
+          "name": "Solo"
+        }
+      ],
+      "startAt": "2013-01-23T21:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/Solo+Self-Found"
+    },
+    {
+      "category": {
+        "id": "Standard"
+      },
+      "delveEvent": true,
+      "description": "SSF Hardcore",
+      "endAt": null,
+      "id": "Hardcore SSF",
+      "name": "Hardcore SSF",
+      "realm": "pc",
+      "registerAt": "2019-09-06T19:00:00Z",
+      "rules": [
+        {
+          "description": "A character killed in Hardcore is moved to its parent league.",
+          "id": "Hardcore",
+          "name": "Hardcore"
+        },
+        {
+          "description": "You may not party in this league.",
+          "id": "NoParties",
+          "name": "Solo"
+        }
+      ],
+      "startAt": "2013-01-23T21:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/Hardcore+SSF"
+    },
+    {
+      "category": {
+        "id": "Standard"
+      },
+      "delveEvent": true,
+      "description": "Ruthless",
+      "endAt": null,
+      "id": "Ruthless",
+      "name": "Ruthless",
+      "realm": "pc",
+      "rules": [
+        {
+          "description": "A significantly different game experience with extreme item scarcity, among other changes.",
+          "id": "HardMode",
+          "name": "Ruthless"
+        }
+      ],
+      "startAt": null,
+      "url": "https://www.pathofexile.com/ladders/league/Ruthless"
+    },
+    {
+      "category": {
+        "id": "Standard"
+      },
+      "delveEvent": true,
+      "description": "Hardcore Ruthless",
+      "endAt": null,
+      "id": "Hardcore Ruthless",
+      "name": "Hardcore Ruthless",
+      "realm": "pc",
+      "rules": [
+        {
+          "description": "A character killed in Hardcore is moved to its parent league.",
+          "id": "Hardcore",
+          "name": "Hardcore"
+        },
+        {
+          "description": "A significantly different game experience with extreme item scarcity, among other changes.",
+          "id": "HardMode",
+          "name": "Ruthless"
+        }
+      ],
+      "startAt": null,
+      "url": "https://www.pathofexile.com/ladders/league/Hardcore+Ruthless"
+    },
+    {
+      "category": {
+        "id": "Standard"
+      },
+      "delveEvent": true,
+      "description": "SSF Ruthless",
+      "endAt": null,
+      "id": "SSF Ruthless",
+      "name": "SSF Ruthless",
+      "realm": "pc",
+      "rules": [
+        {
+          "description": "You may not party in this league.",
+          "id": "NoParties",
+          "name": "Solo"
+        },
+        {
+          "description": "A significantly different game experience with extreme item scarcity, among other changes.",
+          "id": "HardMode",
+          "name": "Ruthless"
+        }
+      ],
+      "startAt": null,
+      "url": "https://www.pathofexile.com/ladders/league/SSF+Ruthless"
+    },
+    {
+      "category": {
+        "id": "Standard"
+      },
+      "delveEvent": true,
+      "description": "Hardcore SSF Ruthless",
+      "endAt": null,
+      "id": "Hardcore SSF Ruthless",
+      "name": "Hardcore SSF Ruthless",
+      "realm": "pc",
+      "rules": [
+        {
+          "description": "A character killed in Hardcore is moved to its parent league.",
+          "id": "Hardcore",
+          "name": "Hardcore"
+        },
+        {
+          "description": "You may not party in this league.",
+          "id": "NoParties",
+          "name": "Solo"
+        },
+        {
+          "description": "A significantly different game experience with extreme item scarcity, among other changes.",
+          "id": "HardMode",
+          "name": "Ruthless"
+        }
+      ],
+      "startAt": null,
+      "url": "https://www.pathofexile.com/ladders/league/Hardcore+SSF+Ruthless"
+    },
+    {
+      "category": {
+        "current": true,
+        "id": "Coven"
+      },
+      "delveEvent": true,
+      "description": "Defeat witches of the Coven to claim their powers for yourself.\n\nThis is the default Path of Exile league.",
+      "endAt": null,
+      "id": "Covens",
+      "name": "Covens",
+      "realm": "pc",
+      "registerAt": "2026-11-13T16:00:00Z",
+      "rules": [],
+      "startAt": "2026-11-13T19:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/Covens"
+    },
+    {
+      "category": {
+        "current": true,
+        "id": "Coven"
+      },
+      "delveEvent": true,
+      "description": "Defeat witches of the Coven to claim their powers for yourself.\n\nA character killed in Hardcore Coven is moved to Coven League.",
+      "endAt": null,
+      "id": "Hardcore Covens",
+      "name": "Hardcore Covens",
+      "realm": "pc",
+      "registerAt": "2026-11-13T16:00:00Z",
+      "rules": [
+        {
+          "description": "A character killed in Hardcore is moved to its parent league.",
+          "id": "Hardcore",
+          "name": "Hardcore"
+        }
+      ],
+      "startAt": "2026-11-13T19:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/Hardcore+Covens"
+    },
+    {
+      "category": {
+        "current": true,
+        "id": "Coven"
+      },
+      "delveEvent": true,
+      "description": "SSF Coven",
+      "endAt": null,
+      "id": "SSF Covens",
+      "name": "SSF Covens",
+      "realm": "pc",
+      "registerAt": "2026-11-13T16:00:00Z",
+      "rules": [
+        {
+          "description": "You may not party in this league.",
+          "id": "NoParties",
+          "name": "Solo"
+        }
+      ],
+      "startAt": "2026-11-13T19:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/SSF+Covens"
+    },
+    {
+      "category": {
+        "current": true,
+        "id": "Coven"
+      },
+      "delveEvent": true,
+      "description": "SSF HC Coven",
+      "endAt": null,
+      "id": "HC SSF Covens",
+      "name": "HC SSF Covens",
+      "realm": "pc",
+      "registerAt": "2026-11-13T16:00:00Z",
+      "rules": [
+        {
+          "description": "A character killed in Hardcore is moved to its parent league.",
+          "id": "Hardcore",
+          "name": "Hardcore"
+        },
+        {
+          "description": "You may not party in this league.",
+          "id": "NoParties",
+          "name": "Solo"
+        }
+      ],
+      "startAt": "2026-11-13T19:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/HC+SSF+Covens"
+    },
+    {
+      "category": {
+        "current": true,
+        "id": "Coven"
+      },
+      "delveEvent": true,
+      "description": "Defeat witches of the Coven to claim their powers for yourself.\n\nThis is the default Path of Exile league.",
+      "endAt": null,
+      "id": "Ruthless Covens",
+      "name": "Ruthless Covens",
+      "realm": "pc",
+      "registerAt": "2026-11-13T16:00:00Z",
+      "rules": [
+        {
+          "description": "A significantly different game experience with extreme item scarcity, among other changes.",
+          "id": "HardMode",
+          "name": "Ruthless"
+        }
+      ],
+      "startAt": "2026-11-13T19:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/Ruthless+Covens"
+    },
+    {
+      "category": {
+        "current": true,
+        "id": "Coven"
+      },
+      "delveEvent": true,
+      "description": "Defeat witches of the Coven to claim their powers for yourself.\n\nA character killed in Hardcore Coven is moved to Coven League.",
+      "endAt": null,
+      "id": "HC Ruthless Covens",
+      "name": "HC Ruthless Covens",
+      "realm": "pc",
+      "registerAt": "2026-11-13T16:00:00Z",
+      "rules": [
+        {
+          "description": "A character killed in Hardcore is moved to its parent league.",
+          "id": "Hardcore",
+          "name": "Hardcore"
+        },
+        {
+          "description": "A significantly different game experience with extreme item scarcity, among other changes.",
+          "id": "HardMode",
+          "name": "Ruthless"
+        }
+      ],
+      "startAt": "2026-11-13T19:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/HC+Ruthless+Covens"
+    },
+    {
+      "category": {
+        "current": true,
+        "id": "Coven"
+      },
+      "delveEvent": true,
+      "description": "SSF Coven",
+      "endAt": null,
+      "id": "SSF R Covens",
+      "name": "SSF R Covens",
+      "realm": "pc",
+      "registerAt": "2026-11-13T16:00:00Z",
+      "rules": [
+        {
+          "description": "You may not party in this league.",
+          "id": "NoParties",
+          "name": "Solo"
+        },
+        {
+          "description": "A significantly different game experience with extreme item scarcity, among other changes.",
+          "id": "HardMode",
+          "name": "Ruthless"
+        }
+      ],
+      "startAt": "2026-11-13T19:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/SSF+R+Covens"
+    },
+    {
+      "category": {
+        "current": true,
+        "id": "Coven"
+      },
+      "delveEvent": true,
+      "description": "SSF HC Coven",
+      "endAt": null,
+      "id": "HC SSF R Covens",
+      "name": "HC SSF R Covens",
+      "realm": "pc",
+      "registerAt": "2026-11-13T16:00:00Z",
+      "rules": [
+        {
+          "description": "A character killed in Hardcore is moved to its parent league.",
+          "id": "Hardcore",
+          "name": "Hardcore"
+        },
+        {
+          "description": "You may not party in this league.",
+          "id": "NoParties",
+          "name": "Solo"
+        },
+        {
+          "description": "A significantly different game experience with extreme item scarcity, among other changes.",
+          "id": "HardMode",
+          "name": "Ruthless"
+        }
+      ],
+      "startAt": "2026-11-13T19:00:00Z",
+      "url": "https://www.pathofexile.com/ladders/league/HC+SSF+R+Covens"
+    }
+  ],
+  "headers": {
+    "x-rate-limit-ip": "5:5:10,10:10:30,15:10:300",
+    "x-rate-limit-ip-state": "1:5:0,1:10:0,1:10:0",
+    "x-rate-limit-policy": "ladder-view",
+    "x-rate-limit-rules": "Ip"
+  },
+  "params": {
+    "realm": "pc",
+    "type": "main"
+  },
+  "status": 200,
+  "url": "https://www.pathofexile.com/api/leagues"
+}

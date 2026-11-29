@@ -35,6 +35,12 @@ class Settings(BaseSettings):
 
     data_dir: Path | None = None  # ELO_DATA_DIR: downloaded static data, outside the repo
 
+    # Snapshot publishing (P3-B3): the public data repository "owner/name" and a fine-grained
+    # token with Contents read and write on that repository only.
+    data_repo: str | None = None
+    github_token: SecretStr | None = None
+    min_app_version: str = "0.0.1"  # oldest app version that can read the published files
+
     log_level: str = "INFO"
 
     @property

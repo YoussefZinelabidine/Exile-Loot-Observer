@@ -54,6 +54,9 @@ class LeagueInfo:
     end_at: str | None
     rule_ids: tuple[str, ...]
     start_at: datetime | None = None
+    # `category.current` from GGG: True / False when `category` is an object (False when it has no
+    # `current`), None when the response has no `category` at all.
+    current: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,8 @@ def parse_leagues(data: Any) -> list[LeagueInfo]:
             raise LeagueFormatError("league rules is not a list")
         rule_ids = tuple(str(r.get("id", "")) for r in rules if isinstance(r, dict))
         end_at = item.get("endAt")
+        category = item.get("category")
+        current = category.get("current") is True if isinstance(category, dict) else None
         result.append(
             LeagueInfo(
                 id=item["id"],
@@ -97,6 +102,7 @@ def parse_leagues(data: Any) -> list[LeagueInfo]:
                 end_at=end_at if isinstance(end_at, str) and end_at else None,
                 rule_ids=rule_ids,
                 start_at=_parse_time(item.get("startAt")),
+                current=current,
             )
         )
     return result

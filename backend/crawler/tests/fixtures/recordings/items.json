@@ -1,0 +1,752 @@
+{
+  "body": {
+    "character": {
+      "class": "Necromancer",
+      "lastLoginTime": 1700000000,
+      "league": "Covens",
+      "level": 98,
+      "name": "Char1",
+      "realm": "pc"
+    },
+    "items": [
+      {
+        "baseType": "Divine Life Flask",
+        "descrText": "Right click to drink. Can only hold charges while in belt. Refills as you kill monsters.",
+        "explicitMods": [
+          {
+            "description": "66% reduced Amount Recovered"
+          },
+          {
+            "description": "Instant Recovery"
+          },
+          {
+            "description": "Grants Immunity to Bleeding for 15 seconds if used while Bleeding\nGrants Immunity to Corrupted Blood for 15 seconds if used while affected by Corrupted Blood"
+          }
+        ],
+        "frameType": 1,
+        "frameTypeId": "Magic",
+        "h": 2,
+        "icon": "https://web.poecdn.com/gen/image/WzksMTQseyJmIjoiMkRJdGVtcy9GbGFza3MvbGlmZWZsYXNrMTEiLCJ3IjoxLCJoIjoyLCJzY2FsZSI6MSwibGV2ZWwiOjF9XQ/54ba3c70ae/lifeflask11.png",
+        "id": "25b78e760a8cd3c76d44eab454ea10bbb2498fb4237a64d607cff63ddeae3d97",
+        "identified": true,
+        "ilvl": 84,
+        "inventoryId": "Flask",
+        "league": "Covens",
+        "name": "",
+        "properties": [
+          {
+            "displayMode": 0,
+            "name": "Quality",
+            "type": 6,
+            "values": [
+              [
+                "+25%",
+                1
+              ]
+            ]
+          },
+          {
+            "displayMode": 3,
+            "name": "Recovers {0} Life over {1} Seconds",
+            "values": [
+              [
+                "1020",
+                1
+              ],
+              [
+                "3.50",
+                0
+              ]
+            ]
+          },
+          {
+            "displayMode": 3,
+            "name": "Consumes {0} of {1} Charges on use",
+            "values": [
+              [
+                "15",
+                0
+              ],
+              [
+                "45",
+                0
+              ]
+            ]
+          },
+          {
+            "displayMode": 3,
+            "name": "Currently has {0} Charges",
+            "values": [
+              [
+                "45",
+                0
+              ]
+            ]
+          }
+        ],
+        "rarity": "Magic",
+        "requirements": [
+          {
+            "displayMode": 0,
+            "name": "Level",
+            "type": 62,
+            "values": [
+              [
+                "64",
+                0
+              ]
+            ]
+          }
+        ],
+        "typeLine": "Seething Divine Life Flask of Assuaging",
+        "verified": false,
+        "w": 1,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "baseType": "Heavy Belt",
+        "explicitMods": [
+          {
+            "description": "+2 to maximum Energy Shield"
+          },
+          {
+            "description": "+137 to maximum Life"
+          },
+          {
+            "description": "+39% to Cold Resistance"
+          },
+          {
+            "description": "+36% to Lightning Resistance"
+          },
+          {
+            "description": "+34% to Chaos Resistance"
+          },
+          {
+            "description": "31% increased Elemental Damage with Attack Skills",
+            "flags": {
+              "crafted": true
+            }
+          }
+        ],
+        "frameType": 2,
+        "frameTypeId": "Rare",
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQmVsdHMvQmVsdDUiLCJ3IjoyLCJoIjoxLCJzY2FsZSI6MX1d/a513a7e6b4/Belt5.png",
+        "id": "1d184cf7261a92d6fc9ee622e07aa62895488b9683a27ed375a95a83c695c819",
+        "identified": true,
+        "ilvl": 82,
+        "implicitMods": [
+          {
+            "description": "+35 to Strength"
+          }
+        ],
+        "inventoryId": "Belt",
+        "league": "Covens",
+        "name": "Plague Twine",
+        "rarity": "Rare",
+        "requirements": [
+          {
+            "displayMode": 0,
+            "name": "Level",
+            "type": 62,
+            "values": [
+              [
+                "64",
+                0
+              ]
+            ]
+          }
+        ],
+        "typeLine": "Heavy Belt",
+        "verified": false,
+        "w": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "baseType": "Ornate Quiver",
+        "explicitMods": [
+          {
+            "description": "Has 2 Sockets"
+          },
+          {
+            "description": "Trigger a Socketed Bow Skill when you Attack with a Bow, with a 1 second Cooldown"
+          },
+          {
+            "description": "8% increased Attack Speed"
+          },
+          {
+            "description": "+57 to maximum Life"
+          },
+          {
+            "description": "5% chance to [Blind] Enemies on Hit with Attacks"
+          }
+        ],
+        "flavourText": [
+          "Midnight tinkering begets midday murdering;\r",
+          "a sinister shaft surreptitiously shot slays a scoundrel.\r",
+          "I will see them again, but not until my work is done."
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "h": 3,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUXVpdmVycy9UcmlnZ2VyUXVpdmVyQmFzZSIsInciOjIsImgiOjMsInNjYWxlIjoxfV0/1f3958bdb3/TriggerQuiverBase.png",
+        "id": "e815d9e42a5fda47b63f67410eb6e8d821131bda91391a9db0f78758c9927e05",
+        "identified": true,
+        "ilvl": 80,
+        "implicitMods": [
+          {
+            "description": "Has 1 Socket"
+          }
+        ],
+        "inventoryId": "Offhand2",
+        "league": "Covens",
+        "name": "Maloney's Mechanism",
+        "rarity": "Unique",
+        "requirements": [
+          {
+            "displayMode": 0,
+            "name": "Level",
+            "type": 62,
+            "values": [
+              [
+                "45",
+                0
+              ]
+            ]
+          }
+        ],
+        "socketedItems": [],
+        "sockets": [
+          {
+            "attr": "D",
+            "group": 0,
+            "sColour": "G"
+          },
+          {
+            "attr": "D",
+            "group": 1,
+            "sColour": "G"
+          },
+          {
+            "attr": "G",
+            "group": 1,
+            "sColour": "W"
+          }
+        ],
+        "typeLine": "Ornate Quiver",
+        "verified": false,
+        "w": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "baseType": "Lion Pelt",
+        "explicitMods": [
+          {
+            "description": "+13% chance to Suppress Spell Damage"
+          },
+          {
+            "description": "+100 to maximum Life"
+          },
+          {
+            "description": "+42% to Fire Resistance"
+          },
+          {
+            "description": "+30% to Chaos Resistance"
+          },
+          {
+            "description": "Reflects 5 Physical Damage to Melee Attackers"
+          },
+          {
+            "description": "70% increased Evasion Rating",
+            "flags": {
+              "crafted": true
+            }
+          }
+        ],
+        "frameType": 2,
+        "frameTypeId": "Rare",
+        "h": 2,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQXJtb3Vycy9IZWxtZXRzL0hlbG1ldERleDEwIiwidyI6MiwiaCI6Miwic2NhbGUiOjEsInNlYXJpbmciOnRydWUsInRhbmdsZWQiOnRydWV9XQ/2e3082281d/HelmetDex10.png",
+        "id": "ade35c99751d7485530a02c6f2abd913fd8f9db5f9b05350010c3a48b3c6e38c",
+        "identified": true,
+        "ilvl": 85,
+        "implicitMods": [
+          {
+            "description": "Enemies you've Hit Recently have 67% reduced Life Regeneration rate"
+          },
+          {
+            "description": "28% increased Mana Cost Efficiency"
+          }
+        ],
+        "inventoryId": "Helm",
+        "league": "Covens",
+        "name": "Pain Brow",
+        "properties": [
+          {
+            "displayMode": 0,
+            "name": "Quality",
+            "type": 6,
+            "values": [
+              [
+                "+20%",
+                1
+              ]
+            ]
+          },
+          {
+            "displayMode": 0,
+            "name": "Evasion Rating",
+            "type": 17,
+            "values": [
+              [
+                "857",
+                1
+              ]
+            ]
+          }
+        ],
+        "rarity": "Rare",
+        "requirements": [
+          {
+            "displayMode": 0,
+            "name": "Level",
+            "type": 62,
+            "values": [
+              [
+                "70",
+                0
+              ]
+            ]
+          },
+          {
+            "displayMode": 1,
+            "name": "Str",
+            "suffix": "(gem)",
+            "type": 63,
+            "values": [
+              [
+                "111",
+                0
+              ]
+            ]
+          },
+          {
+            "displayMode": 1,
+            "name": "Dex",
+            "type": 64,
+            "values": [
+              [
+                "150",
+                0
+              ]
+            ]
+          },
+          {
+            "displayMode": 1,
+            "name": "Int",
+            "suffix": "(gem)",
+            "type": 65,
+            "values": [
+              [
+                "96",
+                0
+              ]
+            ]
+          }
+        ],
+        "searing": true,
+        "socketedItems": [
+          {
+            "baseType": "Arrogance Support",
+            "colour": "S",
+            "descrText": "This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it. Place into an item socket connected to a socket containing the Skill Gem you wish to augment. Right click to remove from a socket.",
+            "explicitMods": [
+              {
+                "description": "Supported Skills have 19% increased Aura effect"
+              },
+              {
+                "description": "Supported Skills Reserve Life instead of Mana"
+              }
+            ],
+            "frameType": 4,
+            "frameTypeId": "Gem",
+            "h": 1,
+            "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0Jsb29kTWFnaWMiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/f90e23f319/BloodMagic.png",
+            "id": "ef2ac1a8cb329ba133b138743a96f07b01ae79a409edf237dde35dc7ac164980",
+            "identified": true,
+            "ilvl": 0,
+            "league": "Covens",
+            "name": "",
+            "properties": [
+              {
+                "displayMode": 0,
+                "name": "Aura, Support",
+                "values": []
+              },
+              {
+                "displayMode": 0,
+                "name": "Level",
+                "type": 5,
+                "values": [
+                  [
+                    "20 (Max)",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 0,
+                "name": "Cost & Reservation Multiplier",
+                "values": [
+                  [
+                    "201%",
+                    0
+                  ]
+                ]
+              }
+            ],
+            "requirements": [
+              {
+                "displayMode": 0,
+                "name": "Level",
+                "type": 62,
+                "values": [
+                  [
+                    "70",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 1,
+                "name": "Str",
+                "type": 63,
+                "values": [
+                  [
+                    "111",
+                    0
+                  ]
+                ]
+              }
+            ],
+            "secDescrText": "Supports any non-blessing skill with a reservation.",
+            "socket": 0,
+            "support": true,
+            "typeLine": "Arrogance Support",
+            "verified": false,
+            "w": 1
+          },
+          {
+            "baseType": "Precision",
+            "colour": "D",
+            "corrupted": true,
+            "descrText": "Place into an item socket to gain this skill. Right click to remove from a socket.",
+            "explicitMods": [
+              {
+                "description": "+1.9 metres to radius"
+              },
+              {
+                "description": "You and nearby allies gain 58% increased Critical Strike Chance"
+              },
+              {
+                "description": "You and nearby allies gain +701 to Accuracy Rating"
+              }
+            ],
+            "frameType": 4,
+            "frameTypeId": "Gem",
+            "h": 1,
+            "icon": "https://web.poecdn.com/gen/image/WzMwLDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9BY2N1cmFjeWFuZENyaXRpY2FsQ2hhbmNlQXVyYSIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/e8f00e99b6/AccuracyandCriticalChanceAura.png",
+            "id": "8254941522e4cb172a5dd81a008f414459735d7d7cba00aca4e1ebfcd8a6a854",
+            "identified": true,
+            "ilvl": 0,
+            "league": "Covens",
+            "name": "",
+            "properties": [
+              {
+                "displayMode": 0,
+                "name": "Aura, Critical, Spell, AoE",
+                "values": []
+              },
+              {
+                "displayMode": 0,
+                "name": "Level",
+                "type": 5,
+                "values": [
+                  [
+                    "20 (Max)",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 0,
+                "name": "Reservation",
+                "values": [
+                  [
+                    "186 Mana",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 0,
+                "name": "Cooldown Time",
+                "values": [
+                  [
+                    "1.20 sec",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 0,
+                "name": "Cast Time",
+                "values": [
+                  [
+                    "Instant",
+                    0
+                  ]
+                ]
+              }
+            ],
+            "requirements": [
+              {
+                "displayMode": 0,
+                "name": "Level",
+                "type": 62,
+                "values": [
+                  [
+                    "70",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 1,
+                "name": "Dex",
+                "type": 64,
+                "values": [
+                  [
+                    "119",
+                    0
+                  ]
+                ]
+              }
+            ],
+            "secDescrText": "Casts an aura that grants accuracy and critical strike chance to you and your allies.",
+            "socket": 1,
+            "support": false,
+            "typeLine": "Precision",
+            "verified": false,
+            "w": 1
+          },
+          {
+            "baseType": "Enlighten Support",
+            "colour": "I",
+            "corrupted": true,
+            "descrText": "This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it. Place into an item socket connected to a socket containing the Skill Gem you wish to augment. Right click to remove from a socket.",
+            "explicitMods": [
+              {
+                "description": "This Gem gains 100% increased Experience"
+              }
+            ],
+            "frameType": 4,
+            "frameTypeId": "Gem",
+            "h": 1,
+            "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
+            "id": "a7944fbc9adfdb2c0c9aab132b275d0810ddc0e4e74232ad8e2dc3ba78975b7d",
+            "identified": true,
+            "ilvl": 0,
+            "league": "Covens",
+            "name": "",
+            "properties": [
+              {
+                "displayMode": 0,
+                "name": "Exceptional, Support",
+                "values": []
+              },
+              {
+                "displayMode": 0,
+                "name": "Level",
+                "type": 5,
+                "values": [
+                  [
+                    "4 (Max)",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 0,
+                "name": "Cost & Reservation Multiplier",
+                "values": [
+                  [
+                    "88%",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 0,
+                "name": "Quality",
+                "type": 6,
+                "values": [
+                  [
+                    "+20%",
+                    1
+                  ]
+                ]
+              }
+            ],
+            "requirements": [
+              {
+                "displayMode": 0,
+                "name": "Level",
+                "type": 62,
+                "values": [
+                  [
+                    "60",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 1,
+                "name": "Int",
+                "type": 65,
+                "values": [
+                  [
+                    "96",
+                    0
+                  ]
+                ]
+              }
+            ],
+            "secDescrText": "Supports any skill gem. Once this gem reaches level 2 or above, will apply a cost & reservation multiplier to supported gems. Cannot support skills that don't come from gems.",
+            "socket": 2,
+            "support": true,
+            "typeLine": "Enlighten Support",
+            "verified": false,
+            "w": 1
+          },
+          {
+            "baseType": "Enlighten Support",
+            "colour": "I",
+            "descrText": "This is a Support Gem. It does not grant a bonus to your character, but to skills in sockets connected to it. Place into an item socket connected to a socket containing the Skill Gem you wish to augment. Right click to remove from a socket.",
+            "frameType": 4,
+            "frameTypeId": "Gem",
+            "h": 1,
+            "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
+            "id": "bad9d24668ca28efceb92d34fd868c66ae7f3701a8e36e9aef5f64c67fe63413",
+            "identified": true,
+            "ilvl": 0,
+            "league": "Covens",
+            "name": "",
+            "properties": [
+              {
+                "displayMode": 0,
+                "name": "Exceptional, Support",
+                "values": []
+              },
+              {
+                "displayMode": 0,
+                "name": "Level",
+                "type": 5,
+                "values": [
+                  [
+                    "3 (Max)",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 0,
+                "name": "Cost & Reservation Multiplier",
+                "values": [
+                  [
+                    "92%",
+                    0
+                  ]
+                ]
+              }
+            ],
+            "requirements": [
+              {
+                "displayMode": 0,
+                "name": "Level",
+                "type": 62,
+                "values": [
+                  [
+                    "45",
+                    0
+                  ]
+                ]
+              },
+              {
+                "displayMode": 1,
+                "name": "Int",
+                "type": 65,
+                "values": [
+                  [
+                    "73",
+                    0
+                  ]
+                ]
+              }
+            ],
+            "secDescrText": "Supports any skill gem. Once this gem reaches level 2 or above, will apply a cost & reservation multiplier to supported gems. Cannot support skills that don't come from gems.",
+            "socket": 3,
+            "support": true,
+            "typeLine": "Enlighten Support",
+            "verified": false,
+            "w": 1
+          }
+        ],
+        "sockets": [
+          {
+            "attr": "G",
+            "group": 0,
+            "sColour": "W"
+          },
+          {
+            "attr": "D",
+            "group": 0,
+            "sColour": "G"
+          },
+          {
+            "attr": "G",
+            "group": 0,
+            "sColour": "W"
+          },
+          {
+            "attr": "G",
+            "group": 0,
+            "sColour": "W"
+          }
+        ],
+        "tangled": true,
+        "typeLine": "Lion Pelt",
+        "verified": false,
+        "w": 2,
+        "x": 0,
+        "y": 0
+      }
+    ]
+  },
+  "headers": {
+    "x-rate-limit-ip": "30:60:120,90:1800:600,180:7200:3600",
+    "x-rate-limit-ip-state": "1:60:0,2:1800:0,2:7200:0",
+    "x-rate-limit-policy": "backend-item-request-limit",
+    "x-rate-limit-rules": "Ip"
+  },
+  "params": {
+    "accountName": "Account1#0000",
+    "character": "Char1",
+    "realm": "pc"
+  },
+  "status": 200,
+  "url": "https://www.pathofexile.com/character-window/get-items"
+}

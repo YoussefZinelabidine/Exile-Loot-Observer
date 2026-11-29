@@ -68,6 +68,7 @@ class FetchOutcome:
     failure_streak_stop: bool = False
     deadline_reached: bool = False
     nothing_to_do: bool = False
+    cap_reached: bool = False
 
 
 class _Result:
@@ -206,9 +207,17 @@ class CharacterFetcher:
 
     # ---- the loop ------------------------------------------------------------------------
 
-    def fetch(self, snapshot: LadderSnapshot, *, deadline: datetime | None = None) -> FetchOutcome:
+    def fetch(
+        self,
+        snapshot: LadderSnapshot,
+        *,
+        deadline: datetime | None = None,
+        max_characters: int | None = None,
+    ) -> FetchOutcome:
         """Fetch by priority until the snapshot is done, the budget is spent, five requests in a
-        row went wrong, or `deadline` passes (so the next ladder pull is never delayed).
+        row went wrong, `deadline` passes (so the next ladder pull is never delayed), or
+        `max_characters` characters were attempted in this call (an optional extra cap that can
+        only lower usage; the daily budget and the client's checks still apply first).
 
         Pacing comes only from the limiter inside the client. Refusals (breaker, hard stop, 429,
         ...) propagate as exceptions and end the whole run.
@@ -229,6 +238,9 @@ class CharacterFetcher:
             for task in tasks:
                 if deadline is not None and self._clock() >= deadline:
                     outcome.deadline_reached = True
+                    break
+                if max_characters is not None and outcome.attempted >= max_characters:
+                    outcome.cap_reached = True
                     break
                 require_crawlable(session, snapshot.league_id, self._clock())
                 outcome.attempted += 1

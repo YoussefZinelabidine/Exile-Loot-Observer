@@ -1,12 +1,26 @@
 import { getVersion } from "@tauri-apps/api/app";
+import { emit } from "@tauri-apps/api/event";
 import { createSnapshotLoader, type RefreshResult } from "./loader";
 import { startSnapshotUpdates } from "./scheduler";
 import { setSnapshot, snapshotStatus } from "./source";
 import { tauriFetchBytes, tauriSnapshotBaseUrl, TauriStorage } from "./tauri";
 
+/** Event the overlay window listens to (P3-15): the cache holds a new copy, re-read it. */
+export const SNAPSHOT_UPDATED_EVENT = "elo://snapshot-updated";
+
+async function notifySnapshotUpdated(): Promise<void> {
+  try {
+    await emit(SNAPSHOT_UPDATED_EVENT);
+  } catch {
+    // not running inside the Tauri app
+  }
+}
+
 /** Puts the outcome of a check where the screens read it. A check without a copy never clears the one in use. */
 export function publishResult(r: RefreshResult, now: () => Date = () => new Date()): void {
   if (r.snapshot) setSnapshot(r.snapshot);
+  // Only after a download that changed the cache; the overlay then re-reads it.
+  if (r.status === "updated") void notifySnapshotUpdated();
   snapshotStatus.set({ status: r.status, message: r.message, checkedAt: now().toISOString() });
 }
 
@@ -31,6 +45,9 @@ export async function startSnapshotService(): Promise<{ stop: () => void }> {
   });
   // Show the saved copy at once; the first network check can take a while (or fail when offline).
   const saved = await loader.loadCached();
-  if (saved) setSnapshot(saved);
+  if (saved) {
+    setSnapshot(saved);
+    void notifySnapshotUpdated();
+  }
   return startSnapshotUpdates({ refresh: loader.refresh, onResult: (r) => publishResult(r) });
 }

@@ -25,6 +25,28 @@ def test_pick_the_softcore_trade_challenge_league() -> None:
     assert picked.id == "Covens"
 
 
+def test_category_current_true_is_read() -> None:
+    picked = pick_league(parse_leagues(standard_leagues("Covens")))
+    assert picked.current is True
+
+
+def test_category_without_current_is_false() -> None:
+    data = [league("Covens", category={"id": "Coven"})]
+    assert parse_leagues(data)[0].current is False
+
+
+def test_category_current_false_is_false() -> None:
+    data = [league("Covens", category={"id": "Coven", "current": False})]
+    assert parse_leagues(data)[0].current is False
+
+
+def test_missing_category_gives_none() -> None:
+    data = [league("Covens", category=None)]
+    parsed = parse_leagues(data)
+    assert "category" not in data[0] and parsed[0].current is None
+    assert pick_league(parsed).id == "Covens"  # the pick itself ignores the category
+
+
 def test_pick_follows_the_data_not_a_hard_coded_name() -> None:
     assert pick_league(parse_leagues(standard_leagues("Brand New"))).id == "Brand New"
 

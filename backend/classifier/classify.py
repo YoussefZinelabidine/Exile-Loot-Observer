@@ -37,6 +37,8 @@ class Build:
     es_total: int
     mana_total: int
     classifier_version: str = rules.CLASSIFIER_VERSION
+    items_sha256: str | None = None  # raw_gear sha256 this build was classified from
+    passives_sha256: str | None = None
     damage_source: str = "tags"  # "default" when the main skill had no damage tag
     notes: list[str] = field(default_factory=list)
 

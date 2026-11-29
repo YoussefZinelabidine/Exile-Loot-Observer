@@ -3,16 +3,14 @@
 from typing import Any
 
 from backend.common import alerts
+from backend.snapshot.classes import SPECS
 
-# Scored item classes -> poe.re "basetype" group (as in the fixture snapshot).
+# Scored item classes -> poe.re "basetype" group, from the patch-file class table (P3-5): every
+# scored class, the unscored cluster-jewel entry excluded.
 SCORED_CLASSES: dict[str, str] = {
-    "Ring": "Rings",
-    "Amulet": "Amulets",
-    "Boots": "Boots",
-    "Gloves": "Gloves",
-    "Body Armour": "Body Armours",
-    "Jewel": "Jewels",
-    "AbyssJewel": "Abyss Jewels",
+    spec.key: spec.poere_basetype
+    for spec in SPECS
+    if spec.scored and spec.poere_basetype is not None
 }
 
 

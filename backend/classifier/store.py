@@ -65,6 +65,8 @@ def write_builds(
             life_total=b.life_total,
             es_total=b.es_total,
             mana_total=b.mana_total,
+            items_sha256=b.items_sha256,
+            passives_sha256=b.passives_sha256,
         )
         for character_id, b in pairs
     )
