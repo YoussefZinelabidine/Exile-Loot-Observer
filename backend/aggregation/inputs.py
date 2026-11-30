@@ -27,7 +27,7 @@ from backend.common.models import (
     NaturalRateRun,
     RawGear,
 )
-from backend.normaliser import Normaliser, NormaliserError, PatchIndex
+from backend.normaliser import Normaliser, NormaliserError, PatchIndex, UnrecognisedSummary
 from backend.scoring.score import gate_limit
 
 NOT_WORN = ("Flask", "Weapon2", "Offhand2")  # flasks and the weapon swap are not counted
@@ -76,11 +76,14 @@ def item_observation(
     patch: PatchIndex,
     bands: list[list[int | None]],
     params: AggParams,
+    summary: UnrecognisedSummary | None = None,
 ) -> ItemObs | None:
     try:
         result = normaliser.character_item(item)
     except NormaliserError:
         return None
+    if summary is not None:
+        summary.add(result)
     info = result.item
     if info["rarity"] != "Rare":
         return None
@@ -143,6 +146,7 @@ def load_population(
     patch: PatchIndex,
     normaliser: Normaliser,
     params: AggParams,
+    summary: UnrecognisedSummary | None = None,
 ) -> Population:
     builds = session.execute(
         select(CharacterBuild, Character.account_hash)
@@ -176,7 +180,9 @@ def load_population(
                 oldest = gear.fetched_at
             raw_items = _gear_items(_body(gear)) + list(_body(passives).get("items") or [])
             for raw in raw_items:
-                obs = item_observation(raw, account_of[cid], cid, normaliser, patch, bands, params)
+                obs = item_observation(
+                    raw, account_of[cid], cid, normaliser, patch, bands, params, summary
+                )
                 if obs is not None:
                     items.append(obs)
 

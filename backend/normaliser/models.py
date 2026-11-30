@@ -36,6 +36,10 @@ class NormalisedItem:
     item: dict[str, Any]
     mods: list[NormalisedMod] = field(default_factory=list)
     unrecognised: list[str] = field(default_factory=list)
+    # Internal, never part of ``to_expected``: the reason of each unrecognised line (parallel to
+    # ``unrecognised``) and how many mod lines were checked, for the run summaries (P3-29).
+    unrecognised_reasons: list[str] = field(default_factory=list)
+    lines_checked: int = 0
 
     def to_expected(self) -> dict[str, Any]:
         """``item``, ``mods`` and ``unrecognised`` as in a golden ``expected.json``."""

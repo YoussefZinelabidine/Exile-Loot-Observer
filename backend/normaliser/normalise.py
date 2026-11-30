@@ -18,11 +18,12 @@ Rules (job P1-B3, decisions 15, 16, 24 to 27):
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from backend.normaliser.errors import NormaliserError
 from backend.normaliser.models import NormalisedItem, NormalisedMod
+from backend.normaliser.modtext import mod_entry_text, true_flags
 from backend.normaliser.patch_index import PatchIndex, StatMatch
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,16 @@ SOURCE_KEYS = (
     ("explicitMods", "explicit"),
 )
 # Lines that are never mapped (veiled, eldritch): reported, not guessed.
+AFFIX_SOURCES = ("crafted", "fractured", "explicit")
 UNMAPPED_KEYS = ("veiledMods", "searingExarchImplicitMods", "eaterOfWorldsImplicitMods")
+# Flags an entry of each API key may carry; any other truthy flag makes the line unrecognised.
+# On ``explicitMods`` the flags route the line to the crafted / fractured handling (P3-29).
+_ALLOWED_FLAGS = {
+    "explicitMods": frozenset({"crafted", "fractured"}),
+    "craftedMods": frozenset({"crafted"}),
+    "fracturedMods": frozenset({"fractured"}),
+}
+_NO_HINT_INDEX = -1  # lines routed by a flag have no trade hint
 _TIER_LABEL = re.compile(r"^([PS])(\d+)$")
 _EPS = 1e-9
 
@@ -50,6 +60,16 @@ class _Line:
     text: str
     index: int  # index of the API entry the line came from (for trade hashes)
     source: str
+    flags: frozenset[str] = frozenset()  # flags with a truthy value
+    invalid: bool = False  # neither a string nor an object with a string description
+
+
+class _Unrecognised(list):
+    """Unrecognised lines (text only); ``reasons`` holds the reason of each one."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.reasons: list[str] = []
 
 
 @dataclass
@@ -81,10 +101,16 @@ class _Option:
 def _lines(item: dict[str, Any], key: str, source: str) -> list[_Line]:
     out = []
     for index, raw in enumerate(item.get(key) or []):
-        for part in str(raw).split("\n"):
+        entry_text = mod_entry_text(raw)
+        if entry_text is None:  # reported, never guessed; the text names only the type
+            placeholder = f"<invalid mod entry: {type(raw).__name__}>"
+            out.append(_Line(placeholder, index, source, invalid=True))
+            continue
+        flags = frozenset(true_flags(raw))
+        for part in entry_text.split("\n"):
             text = part.strip()
             if text and not re.fullmatch(r"\(.*\)", text):  # skip reminder text
-                out.append(_Line(text, index, source))
+                out.append(_Line(text, index, source, flags))
     return out
 
 
@@ -262,11 +288,27 @@ class Normaliser:
         implicit_ids = list(base_info.get("implicit_stat_ids") or []) if base_info else []
 
         mods: list[NormalisedMod] = []
-        unrecognised: list[str] = []
+        unrecognised = _Unrecognised()
+        checked = 0
+        flag_fractured = False  # an explicit entry carries a true fractured flag
         affix_unknown = False  # an affix-bearing line could not be placed (decision 39)
         if rarity != "Unique":
+            by_source: dict[str, list[_Line]] = {source: [] for _, source in SOURCE_KEYS}
             for key, source in SOURCE_KEYS:
-                lines = _lines(item, key, source)
+                for line in _lines(item, key, source):
+                    checked += 1
+                    if key == "explicitMods" and "fractured" in line.flags:
+                        flag_fractured = True  # even when the line itself is not recognised
+                    why = self._line_problem(key, line)
+                    if why:
+                        self._report(base, line.text, why, unrecognised)
+                        affix_unknown = affix_unknown or source in AFFIX_SOURCES
+                        continue
+                    if key == "explicitMods" and line.flags:  # route by flag (P3-29)
+                        line = replace(line, source=next(iter(line.flags)), index=_NO_HINT_INDEX)
+                    by_source[line.source].append(line)
+            for _, source in SOURCE_KEYS:
+                lines = by_source[source]
                 if source in ("implicit", "enchant"):
                     self._implicit_lines(
                         lines, source, fields["corrupted"], implicit_ids, base, mods, unrecognised
@@ -282,7 +324,9 @@ class Normaliser:
                 affix_unknown = affix_unknown or len(unrecognised) > before
             for key in UNMAPPED_KEYS:
                 for line in _lines(item, key, "unmapped"):
-                    self._report(base, line.text, "not mapped", unrecognised)
+                    checked += 1
+                    why = self._line_problem(key, line) or "not mapped"
+                    self._report(base, line.text, why, unrecognised)
                     affix_unknown = affix_unknown or key == "veiledMods"  # a veiled mod is an affix
             affix_unknown = affix_unknown or any(
                 m.source == "crafted" and m.affix is None for m in mods
@@ -296,7 +340,9 @@ class Normaliser:
             "ilvl": fields["ilvl"],
             "corrupted": fields["corrupted"],
             "mirrored": fields["mirrored"],
-            "fractured": fields["fractured"] or any(m.source == "fractured" for m in mods),
+            "fractured": fields["fractured"]
+            or flag_fractured
+            or any(m.source == "fractured" for m in mods),
             "synthesised": fields["synthesised"],
             "influences": fields["influences"],
         }
@@ -312,12 +358,24 @@ class Normaliser:
             else:
                 item_out["open_prefixes"] = max(0, max_p - slots["prefix"])
                 item_out["open_suffixes"] = max(0, max_s - slots["suffix"])
-        return NormalisedItem(item_out, mods, unrecognised)
+        return NormalisedItem(item_out, mods, list(unrecognised), unrecognised.reasons, checked)
 
     @staticmethod
-    def _report(base: str, line: str, why: str, unrecognised: list[str]) -> None:
-        logger.warning("unrecognised mod line (%s) base=%r line=%r", why, base, line)
+    def _line_problem(key: str, line: _Line) -> str | None:
+        """Why a line cannot be matched at all (invalid entry, unknown or conflicting flags)."""
+        if line.invalid:
+            return "invalid entry"
+        if line.flags - _ALLOWED_FLAGS.get(key, frozenset()):
+            return "unknown flag"
+        if key == "explicitMods" and len(line.flags) > 1:
+            return "conflicting flags"
+        return None
+
+    @staticmethod
+    def _report(base: str, line: str, why: str, unrecognised: _Unrecognised) -> None:
+        logger.debug("unrecognised mod line (%s) base=%r line=%r", why, base, line)
         unrecognised.append(line)
+        unrecognised.reasons.append(why)
 
     @staticmethod
     def _slots(mods: list[NormalisedMod]) -> dict[str, int]:
@@ -338,7 +396,7 @@ class Normaliser:
         implicit_ids: list[str],
         base: str,
         mods: list[NormalisedMod],
-        unrecognised: list[str],
+        unrecognised: _Unrecognised,
     ) -> None:
         for line in lines:
             matches = self.patch.match_line(line.text)
@@ -367,7 +425,7 @@ class Normaliser:
         hints: dict[tuple[str, int], _Hint | _Merged],
         base: str,
         mods: list[NormalisedMod],
-        unrecognised: list[str],
+        unrecognised: _Unrecognised,
     ) -> None:
         for line in lines:
             if hints.get((line.source, line.index)) is MERGED:
@@ -419,7 +477,7 @@ class Normaliser:
         hints: dict[tuple[str, int], _Hint | _Merged],
         base: str,
         mods: list[NormalisedMod],
-        unrecognised: list[str],
+        unrecognised: _Unrecognised,
     ) -> None:
         matched: list[tuple[_Line, list[StatMatch]]] = []
         for line in lines:

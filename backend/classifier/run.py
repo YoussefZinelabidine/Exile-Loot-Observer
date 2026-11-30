@@ -26,7 +26,7 @@ from backend.common.eligibility import eligible_conditions
 from backend.common.models import Character, RawGear
 from backend.importers import repoe
 from backend.importers.store import DataStore
-from backend.normaliser import Normaliser, PatchIndex
+from backend.normaliser import Normaliser, PatchIndex, UnrecognisedSummary
 
 logger = logging.getLogger(__name__)
 CHUNK = 500
@@ -72,6 +72,7 @@ def classify_league(
     data_dir: Path | None = None,
 ) -> ClassifyResult:
     """Full classification pass for ``league_id`` under the run of ``run_date``."""
+    ctx.summary = UnrecognisedSummary()
     run = ensure_agg_run(session, league_id, run_date)
     write_builds(session, run, [], mode="full")  # clear this run's earlier rows
     classified = skipped = 0
@@ -126,5 +127,6 @@ def classify_league(
     if data_dir is not None and review:
         csv_path = review_path(data_dir, run_date)
         write_review_csv(csv_path, review)
+    ctx.summary.log(logger, "classifier")
     run.classifier_version = review[0][1].classifier_version if review else run.classifier_version
     return ClassifyResult(run.id, classified, skipped, csv_path)

@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from backend.classifier import rules
-from backend.normaliser import Normaliser, NormaliserError, PatchIndex
+from backend.normaliser import Normaliser, NormaliserError, PatchIndex, UnrecognisedSummary
+from backend.normaliser.modtext import mod_entry_text
 from backend.normaliser.normalise import SOURCE_KEYS
 
 _MOD_KEYS = [key for key, _ in SOURCE_KEYS]
@@ -47,7 +48,11 @@ def _add_line(line: str, patch: PatchIndex, has_local_es: bool, into: Counter[st
 
 
 def item_stats(
-    item: dict[str, Any], normaliser: Normaliser, patch: PatchIndex, notes: list[str]
+    item: dict[str, Any],
+    normaliser: Normaliser,
+    patch: PatchIndex,
+    notes: list[str],
+    summary: UnrecognisedSummary | None = None,
 ) -> Counter[str]:
     """Life / ES / mana stat contributions of one item (or tree jewel)."""
     into: Counter[str] = Counter()
@@ -62,6 +67,8 @@ def item_stats(
             notes.append(f"{exc.code}: {item.get('typeLine', '?')}")
         else:
             placed = True
+            if summary is not None:
+                summary.add(result)
             for mod in result.mods:
                 for stat_id, value in zip(mod.stat_ids, mod.values, strict=True):
                     if stat_id == rules.STAT_FLAT_ES:
@@ -74,8 +81,10 @@ def item_stats(
                 _add_line(line, patch, es_on_armour > 0, into)
     if not placed:
         for key in _MOD_KEYS:
-            for line in item.get(key) or []:
-                _add_line(str(line), patch, es_on_armour > 0, into)
+            for entry in item.get(key) or []:
+                text = mod_entry_text(entry)  # same text as the normaliser; invalid entries skipped
+                for line in (text or "").split("\n"):
+                    _add_line(line.strip(), patch, es_on_armour > 0, into)
     return into
 
 
@@ -86,21 +95,22 @@ def compute_totals(
     tree_nodes: list[Any],
     normaliser: Normaliser,
     patch: PatchIndex,
+    summary: UnrecognisedSummary | None = None,
 ) -> Totals:
     stats: Counter[str] = Counter()
     notes: list[str] = []
     for item in items:
         if str(item.get("inventoryId", "")).startswith(rules.NON_GEAR_INVENTORY):
             continue
-        stats.update(item_stats(item, normaliser, patch, notes))
+        stats.update(item_stats(item, normaliser, patch, notes, summary))
         for socketed in item.get("socketedItems") or []:
             if socketed.get("frameType") != 4 and "support" not in socketed:  # abyss jewel
-                stats.update(item_stats(socketed, normaliser, patch, notes))
+                stats.update(item_stats(socketed, normaliser, patch, notes, summary))
     for node in tree_nodes:
         for line in node.stats:
             _add_line(line, patch, False, stats)
     for jewel in passive.get("items") or []:
-        stats.update(item_stats(jewel, normaliser, patch, notes))
+        stats.update(item_stats(jewel, normaliser, patch, notes, summary))
 
     level = int(character.get("level") or 1)
     life = (rules.BASE_LIFE + rules.LIFE_PER_LEVEL * level + stats[rules.STAT_FLAT_LIFE]) * (

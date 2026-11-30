@@ -426,3 +426,42 @@ def test_no_max_characters_fetches_everything(pg_session, store, clock, fake) ->
     f = make_fetcher(pg_session, store, clock, fake)
     out = f.fetch(snapshot(entries, clock))
     assert not out.cap_reached and out.stored_full == 5
+
+
+def _progress_lines(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.getMessage().startswith("characters")]
+
+
+def test_progress_line_every_25_characters_and_at_the_end(
+    pg_session, store, clock, fake, caplog
+) -> None:
+    entries = add_chars(pg_session, clock, 60)
+    for i in (3, 4):
+        fake.items_status[f"Hero{i}"] = 403
+    fake.items_status["Hero5"] = 404
+    fake.items_status["Hero6"] = 500
+    f = make_fetcher(pg_session, store, clock, fake)
+    with caplog.at_level("INFO", logger="backend.crawler.fetcher"):
+        f.fetch(snapshot(entries, clock))
+    lines = _progress_lines(caplog)
+    used = store.budget_used(clock.now.date())
+    assert lines == [
+        "characters fetched 25 (21 ok / 2 private / 1 missing / 1 failed), "
+        "daily budget used 25 of 1700",
+        "characters fetched 50 (46 ok / 2 private / 1 missing / 1 failed), "
+        "daily budget used 50 of 1700",
+        "characters fetched 60 (56 ok / 2 private / 1 missing / 1 failed), "
+        f"daily budget used {used} of 1700",
+    ]
+    assert used == 60
+
+
+def test_progress_lines_carry_no_ids_or_names(pg_session, store, clock, fake, caplog) -> None:
+    entries = add_chars(pg_session, clock, 3)
+    f = make_fetcher(pg_session, store, clock, fake)
+    with caplog.at_level("INFO", logger="backend.crawler.fetcher"):
+        f.fetch(snapshot(entries, clock))
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "characters fetched 3 (3 ok / 0 private / 0 missing / 0 failed)" in text
+    for marker in ("Hero", "char0", "Acc", "#0001"):
+        assert marker not in text

@@ -86,7 +86,7 @@ def ring(**extra) -> dict:
 
 def test_unknown_line_is_reported_and_logged_not_guessed(normaliser, caplog):
     item = ring(explicitMods=["+108 to maximum Life", "Totally Unknown Line 5"])
-    with caplog.at_level(logging.WARNING, logger="backend.normaliser.normalise"):
+    with caplog.at_level(logging.DEBUG, logger="backend.normaliser.normalise"):
         result = normaliser.character_item(item)
     assert result.unrecognised == ["Totally Unknown Line 5"]
     assert [m.stat_ids for m in result.mods] == [["base_maximum_life"]]

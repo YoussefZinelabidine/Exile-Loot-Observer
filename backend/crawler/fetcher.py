@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from backend.common.models import Character, RawGear
 from backend.crawler.clock import Clock, system_clock
+from backend.crawler.constants import DAILY_CHARACTER_MAX
 from backend.crawler.errors import DailyBudgetExceededError, UnexpectedResponseError
 from backend.crawler.http_client import SafeHttpClient
 from backend.crawler.ladder import LadderSnapshot
@@ -49,6 +50,7 @@ logger = logging.getLogger(__name__)
 ITEMS_URL: Final[str] = "https://www.pathofexile.com/character-window/get-items"
 PASSIVES_URL: Final[str] = "https://www.pathofexile.com/character-window/get-passive-skills"
 MAX_CONSECUTIVE_FAILURES: Final[int] = 5
+PROGRESS_EVERY: Final[int] = 25
 
 SessionFactory = Callable[[], AbstractContextManager[Session]]
 
@@ -207,6 +209,20 @@ class CharacterFetcher:
 
     # ---- the loop ------------------------------------------------------------------------
 
+    def _log_progress(self, outcome: FetchOutcome) -> None:
+        """One INFO line with counts only (no ids, names or account data)."""
+        logger.info(
+            "characters fetched %d (%d ok / %d private / %d missing / %d failed), "
+            "daily budget used %d of %d",
+            outcome.attempted,
+            outcome.stored_full + outcome.tree_retried,
+            outcome.skipped_private,
+            outcome.skipped_missing,
+            outcome.failures,
+            self._client.budget_used_today(),
+            DAILY_CHARACTER_MAX,
+        )
+
     def fetch(
         self,
         snapshot: LadderSnapshot,
@@ -251,6 +267,8 @@ class CharacterFetcher:
                     outcome.budget_exhausted = True
                     logger.info("Daily character budget spent; fetching resumes next UTC day")
                     break
+                if outcome.attempted % PROGRESS_EVERY == 0:
+                    self._log_progress(outcome)
                 if result == _Result.OK:
                     streak = 0
                 else:
@@ -264,4 +282,5 @@ class CharacterFetcher:
                             level="error",
                         )
                         break
+            self._log_progress(outcome)
         return outcome

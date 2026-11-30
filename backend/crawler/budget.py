@@ -59,6 +59,10 @@ class DailyCharacterBudget:
             self._store.budget_consume(day, n)
             return True
 
+    def used(self, *, at: datetime | None = None) -> int:
+        """Return how many characters were charged on the UTC day of `at` (now)."""
+        return self._store.budget_used(utc_day(at if at is not None else self._clock()))
+
     def remaining(self, *, at: datetime | None = None) -> int:
         """Return how many characters can still be fetched on the UTC day of `at` (now)."""
         used = self._store.budget_used(utc_day(at if at is not None else self._clock()))

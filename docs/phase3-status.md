@@ -37,6 +37,14 @@ Decisions: `docs/decisions.md`, Phase 3 section (P3-1 … P3-21).
 - P3-R1 (smoke findings, decision P3-24) done and reviewed (PASS): recorded fixtures, smoke 48 h guard, `category.current` warning. 704 passed, ruff clean.
 - P3-R2 (decisions P3-25…P3-28) done and reviewed (PASS, A+B after one fix round): `importers.run` records downloads, `python -m backend.importers.activate`, `python -m backend.simulator`, crawler `--max-cycles` / `--max-characters`. Migration 0003 (`rolled_back` status) applied to the dev DB. 741 passed, ruff clean.
 
+## 2026-11-30 first end-to-end run
+
+- Crawl: 1 ladder pull (75 pages, 15,000 characters, 11,193 public) + 200 characters (199 stored, 1 missing); no 429, breaker never tripped. Speed is set by the 180-per-2-h character limits (80% cap: about one character every 50 s, ~1,700 a day).
+- First pipeline run found: empty `elo-data` repo (publish HTTP 422; owner added a README) and live mods as `{description, flags}` objects (mod demand empty). Fixed by P3-R3 (decisions P3-29, P3-30), reviewed PASS after one fix round; 771 passed, ruff clean.
+- Rerun on the stored crawl: 199 classified; mod demand 12,830 rows over 23 item classes. Explicit mod lines on rares/magics 80% recognised (3,163 of 3,937); the rest are never-guessed cases (influence/essence mods outside the tier sets, merged identical-stat lines, hybrid halves). Crafted, implicit and enchant lines are largely outside the patch translations (not counted in demand).
+- Published to the `snapshot` release: manifest, `daily-2026-11-30-1c7b2386.json.gz` (7 KB), `patch-3.30.0.4.3-4bb73ef1.json.gz` (756 KB). The app loader read it from GitHub (status updated, checksums OK; second refresh unchanged).
+- Not yet done: checking a verdict in the running app (needs the Windows SDK for the Rust build).
+
 ## Known
 
 - Trade-site category ids in `backend/snapshot/classes.py` are unverified.

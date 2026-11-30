@@ -18,7 +18,7 @@ from backend.aggregation.inputs import load_population, newest_natural_run
 from backend.aggregation.params import AggParams
 from backend.aggregation.store import finish, params_json, write_result
 from backend.common.models import AggRun, NaturalRateRun
-from backend.normaliser import Normaliser, PatchIndex
+from backend.normaliser import Normaliser, PatchIndex, UnrecognisedSummary
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,11 @@ def run_aggregation(
             )
             if natural_run is None:
                 raise AggregationError("no natural rates for this patch: run the simulator first")
-            population = load_population(session, run, natural_run, patch, normaliser, params)
+            summary = UnrecognisedSummary()
+            population = load_population(
+                session, run, natural_run, patch, normaliser, params, summary
+            )
+            summary.log(logger, "aggregation")
             if not population.chars:
                 raise AggregationError("the run has no character_builds: classify first")
             result = compute_aggregates(

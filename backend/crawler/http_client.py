@@ -93,6 +93,10 @@ class SafeHttpClient:
         self._malformed_alerted: set[tuple[str, object]] = set()
         self._retention_alerted: set[str] = set()
 
+    def budget_used_today(self) -> int:
+        """Characters charged to the daily budget on the current UTC day (read only)."""
+        return self._budget.used()
+
     @classmethod
     def create(
         cls,

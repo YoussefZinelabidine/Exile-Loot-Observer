@@ -13,7 +13,7 @@ from backend.classifier.skills import (
 )
 from backend.classifier.totals import compute_totals
 from backend.classifier.tree import TreeIndex
-from backend.normaliser import Normaliser, PatchIndex
+from backend.normaliser import Normaliser, PatchIndex, UnrecognisedSummary
 
 
 @dataclass
@@ -22,6 +22,8 @@ class ClassifierContext:
     normaliser: Normaliser
     gems: GemIndex
     tree: TreeIndex
+    # Collects the unrecognised mod lines of one pass; ``classify_league`` resets and logs it.
+    summary: UnrecognisedSummary = field(default_factory=UnrecognisedSummary)
 
 
 @dataclass
@@ -73,7 +75,9 @@ def classify_character(
         }
         | flag_gems(gems)  # Petrified Blood is also a skill gem
     )
-    totals = compute_totals(character, items, passive, nodes, ctx.normaliser, ctx.patch)
+    totals = compute_totals(
+        character, items, passive, nodes, ctx.normaliser, ctx.patch, ctx.summary
+    )
     # Chaos Inoculation sets life to 1: report that instead of the ignored life pool.
     ci = rules.CHAOS_INOCULATION in names
     life_total = 1 if ci else totals.life

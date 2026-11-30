@@ -4,6 +4,7 @@ from backend.normaliser.errors import NormaliserError
 from backend.normaliser.models import ModRow, NormalisedItem, NormalisedMod, db_rows
 from backend.normaliser.normalise import Normaliser
 from backend.normaliser.patch_index import PatchIndex
+from backend.normaliser.summary import UnrecognisedSummary
 
 __all__ = [
     "ModRow",
@@ -12,5 +13,6 @@ __all__ = [
     "NormalisedMod",
     "Normaliser",
     "PatchIndex",
+    "UnrecognisedSummary",
     "db_rows",
 ]
