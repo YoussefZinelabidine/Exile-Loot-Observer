@@ -45,6 +45,12 @@ Decisions: `docs/decisions.md`, Phase 3 section (P3-1 … P3-21).
 - Published to the `snapshot` release: manifest, `daily-2026-11-30-1c7b2386.json.gz` (7 KB), `patch-3.30.0.4.3-4bb73ef1.json.gz` (756 KB). The app loader read it from GitHub (status updated, checksums OK; second refresh unchanged).
 - Not yet done: checking a verdict in the running app (needs the Windows SDK for the Rust build).
 
+## 2026-12-01 continuous collection (P3-R4)
+
+- Done and reviewed (PASS after three fix rounds; decisions P3-31…P3-33): crash exit 3, refusal 1, not configured 4, already running 5; `python -m backend.crawler.supervise` restarts only crashes, with backoff, and gives up after 6 crashes in 24 h. A stop marker (`ELO_DATA_DIR/crawler-stopped.txt`) blocks every start after a refusal, a give-up or an in-memory hard stop / rate block, until the owner deletes it. The crawler and the supervisor each hold their own lock. Daily logs are kept 30 days. Run files and owner commands are in `ops/windows/`. 844 passed, ruff clean.
+- Accepted gap: a native (non-Python) crash of the crawler while it holds a stop that could not be saved because the DB was down.
+- Not yet done: owner setup (Docker Desktop settings, power, registering the tasks), then the first supervised run.
+
 ## Known
 
 - Trade-site category ids in `backend/snapshot/classes.py` are unverified.

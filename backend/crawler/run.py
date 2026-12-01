@@ -16,10 +16,21 @@ fetched N characters in total (one character = get-items + get-passive-skills, a
 budget counts it; a tree-only retry also counts as one). The current cycle finishes normally and
 the process exits 0. With no flags the behaviour is unchanged.
 
-Exit codes: 1 = the run was stopped by a refusal (never restart it automatically), 0 = stopped by
-`max_cycles`, `max_characters` or Ctrl+C. Under systemd set `RestartPreventExitStatus=1` so a
-refusal is never restarted by itself. Database errors are not caught: they crash the process
-(fail closed).
+Exit codes:
+  0  stopped by `max_cycles`, `max_characters` or Ctrl+C.
+  1  stopped by a refusal (never restart it automatically), or a start refused because the stop
+     marker exists. A refusal hidden behind another error (found in the exception's cause/context
+     chain) also counts. On exit 1 the stop marker `ELO_DATA_DIR/crawler-stopped.txt` is written
+     (reason and UTC time). While it exists no start is allowed (this process or the supervisor);
+     only the owner deletes it, after checking the log. On Windows a process ended from Task
+     Manager exits 1, so it counts as a refusal too: not restarted, marker written (safe side).
+  3  crashed (any other uncaught error, e.g. the database is unreachable): logged (type and
+     message only), error alert "crawler crashed: <type>", fail closed.
+  4  not configured (settings invalid, ELO_DATA_DIR, account-hash salt, contact email or project
+     URL missing): alert, no marker, not restarted. Only these explicit checks give 4.
+  5  another crawler already holds `ELO_DATA_DIR/crawler.lock`: alert, no marker.
+The supervisor (`python -m backend.crawler.supervise`) restarts only 3 and other unexpected codes,
+never 0, 1, 4 or 5; under systemd the equivalent is `RestartPreventExitStatus=0 1 4 5`.
 """
 
 import argparse
@@ -28,14 +39,21 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Final
+from pathlib import Path
+from typing import Any, Final
 
 import httpx
 from sqlalchemy.orm import Session
 
 from backend.crawler.clock import Clock, SleepFn, system_clock, system_sleep
-from backend.crawler.errors import CrawlerError, UnexpectedResponseError
+from backend.crawler.errors import CrawlerError, MissingContactInfoError, UnexpectedResponseError
 from backend.crawler.fetcher import CharacterFetcher, FetchOutcome
+from backend.crawler.guard import (
+    SingleInstanceLock,
+    start_refused_message,
+    stop_marker_reason,
+    write_stop_marker,
+)
 from backend.crawler.http_client import SafeHttpClient
 from backend.crawler.ladder import LadderSnapshot, pull_ladder
 from backend.crawler.leagues import (
@@ -47,6 +65,7 @@ from backend.crawler.leagues import (
     sync_leagues,
 )
 from backend.crawler.logsetup import configure_logging
+from backend.crawler.user_agent import build_user_agent
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +74,12 @@ __all__ = ["CrawlRunner", "CycleResult", "configure_logging", "main"]
 LADDER_INTERVAL: Final[timedelta] = timedelta(hours=3)
 MAX_UNEXPECTED_CYCLES: Final[int] = 3
 MAX_FETCH_STOP_CYCLES: Final[int] = 3
+LOCK_NAME: Final[str] = "crawler.lock"
+
+EXIT_REFUSAL: Final[int] = 1
+EXIT_CRASH: Final[int] = 3
+EXIT_NOT_CONFIGURED: Final[int] = 4
+EXIT_ALREADY_RUNNING: Final[int] = 5
 
 SnapshotHook = Callable[[LadderSnapshot], None]
 SessionFactory = Callable[[], AbstractContextManager[Session]]
@@ -234,42 +259,163 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None) -> int:
+def _run(args: argparse.Namespace, settings: Any, app_version: str, holder: dict[str, Any]) -> int:
     """Build the production objects from the settings and run until stopped."""
+    from backend.common.config import require_account_hash_salt
+    from backend.common.db import session_scope
+    from backend.crawler.pg_store import PostgresStateStore
+
+    store = PostgresStateStore.from_settings(settings)
+    client: SafeHttpClient | None = None
+    try:
+        client = SafeHttpClient.create(
+            store,
+            version=app_version,
+            contact_email=settings.contact_email,
+            project_url=settings.project_url,
+        )
+        holder["client"] = client  # so a crash exit can read its in-memory stop state
+        runner = CrawlRunner(
+            client=client,
+            session_factory=session_scope,
+            salt=require_account_hash_salt(settings),
+            fetcher=CharacterFetcher(client=client, session_factory=session_scope),
+            max_characters=args.max_characters,
+        )
+        return runner.run_forever(max_cycles=args.max_cycles)
+    finally:
+        # A failing close must not replace the run's outcome (e.g. a refusal exit code).
+        for closer in (client.close if client is not None else None, store.close):
+            if closer is None:
+                continue
+            try:
+                closer()
+            except Exception as exc:
+                logger.warning("Close failed (%s)", type(exc).__name__)
+
+
+def _find_refusal(exc: BaseException) -> CrawlerError | None:
+    """The first CrawlerError in the exception's __cause__/__context__ chain (cycle-safe)."""
+    seen: set[int] = set()
+    pending: list[BaseException] = [exc]
+    while pending:
+        current = pending.pop(0)
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if isinstance(current, CrawlerError):
+            return current
+        for link in (current.__cause__, current.__context__):
+            if link is not None:
+                pending.append(link)
+    return None
+
+
+def _safe_alert(message: str, level: str = "error") -> None:
+    try:
+        _default_alert(message, level=level)
+    except Exception as exc:  # an alert failure must not hide what happened
+        logger.warning("Alert failed (%s)", type(exc).__name__)
+
+
+def _not_configured(message: str) -> int:
+    logger.error("Crawler not configured: %s", message)
+    _safe_alert(f"crawler not configured: {message}")
+    return EXIT_NOT_CONFIGURED
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run until stopped. Exit codes: 0 done/Ctrl+C, 1 refusal, 3 crash, 4 not configured,
+    5 another crawler is running (see the module docstring)."""
     args = parse_args(argv)
     from importlib.metadata import PackageNotFoundError, version
 
     from backend.common.config import get_settings, require_account_hash_salt
-    from backend.common.db import session_scope
-    from backend.crawler.pg_store import PostgresStateStore
 
-    settings = get_settings()
+    # Only these explicit checks give 4; a refusal can never be mapped to it.
+    try:
+        settings = get_settings()
+    except Exception as exc:  # settings validation error: type only, the message may hold values
+        configure_logging("INFO")
+        return _not_configured(f"settings are invalid ({type(exc).__name__})")
     configure_logging(settings.log_level)
+    if settings.data_dir is None:
+        return _not_configured("ELO_DATA_DIR is not set")
+    data_dir = Path(settings.data_dir)
+    try:
+        require_account_hash_salt(settings)
+    except RuntimeError:
+        return _not_configured("ELO_ACCOUNT_HASH_SALT is not set")
     try:
         app_version = version("elo-backend")
     except PackageNotFoundError:
         app_version = "0.0.0"
-    store = PostgresStateStore.from_settings(settings)
-    client = SafeHttpClient.create(
-        store,
-        version=app_version,
-        contact_email=settings.contact_email,
-        project_url=settings.project_url,
-    )
-    runner = CrawlRunner(
-        client=client,
-        session_factory=session_scope,
-        salt=require_account_hash_salt(settings),
-        fetcher=CharacterFetcher(client=client, session_factory=session_scope),
-        max_characters=args.max_characters,
-    )
     try:
-        return runner.run_forever(max_cycles=args.max_cycles)
-    except KeyboardInterrupt:
-        return 0
+        build_user_agent(
+            app_version, contact_email=settings.contact_email, project_url=settings.project_url
+        )
+    except MissingContactInfoError:
+        return _not_configured("ELO_CONTACT_EMAIL and ELO_PROJECT_URL must both be set")
+
+    reason = stop_marker_reason(data_dir)
+    if reason is not None:
+        message = start_refused_message(reason)
+        logger.error(message)
+        _safe_alert(message)
+        return EXIT_REFUSAL
+
+    lock = SingleInstanceLock(data_dir / LOCK_NAME)
+    if not lock.acquire():
+        logger.error("Another crawler is running (lock %s)", data_dir / LOCK_NAME)
+        _safe_alert("another crawler is running")
+        return EXIT_ALREADY_RUNNING
+    try:
+        return _guarded(args, settings, app_version, data_dir)
     finally:
-        client.close()
-        store.close()
+        lock.release()
+
+
+def _guarded(args: argparse.Namespace, settings: Any, app_version: str, data_dir: Path) -> int:
+    def refused(detail: str | None = None) -> int:
+        reason = "crawler stopped by a refusal" + (f" ({detail})" if detail else "")
+        write_stop_marker(data_dir, reason, alert=_safe_alert)
+        return EXIT_REFUSAL
+
+    holder: dict[str, Any] = {}
+
+    def memory_stop() -> str | None:
+        client = holder.get("client")
+        return client.local_stop_active() if client is not None else None
+
+    def stopped_with_stop(kind: str, how: str) -> int:
+        logger.error("Crawler ended (%s) with a %s in force: treated as a refusal", how, kind)
+        return refused(kind)
+
+    try:
+        code = _run(args, settings, app_version, holder)
+    except KeyboardInterrupt:
+        # Ctrl+C is a clean stop, unless the client was told to stop (the DB may not know).
+        kind = memory_stop()
+        return stopped_with_stop(kind, "Ctrl+C") if kind is not None else 0
+    except Exception as exc:
+        # A refusal outside the cycle loop, or one hidden behind a later error (e.g. a failing
+        # rollback while a 429 propagates), is still a refusal: never restarted.
+        refusal = _find_refusal(exc)
+        if refusal is not None:
+            logger.error("Crawler refused, stopping the run: %s", refusal)
+            return refused(type(refusal).__name__)
+        # A stop the client could not save to the DB lives only in its memory: do not forget it.
+        kind = memory_stop()
+        if kind is not None:
+            return stopped_with_stop(kind, f"crash {type(exc).__name__}")
+        # Log type and message only (never request URLs or the webhook), then fail closed.
+        logger.error("Crawler crashed (%s): %s", type(exc).__name__, exc)
+        _safe_alert(f"crawler crashed: {type(exc).__name__}")
+        return EXIT_CRASH
+    if code == EXIT_REFUSAL:
+        return refused()
+    kind = memory_stop() if code == 0 else None
+    return stopped_with_stop(kind, "exit 0") if kind is not None else code
 
 
 if __name__ == "__main__":

@@ -567,3 +567,530 @@ def test_parse_args_defaults_and_values() -> None:
     assert none.max_cycles is None and none.max_characters is None
     both = parse_args(["--max-cycles", "1", "--max-characters", "200"])
     assert both.max_cycles == 1 and both.max_characters == 200
+
+
+# --- exit codes of main -------------------------------------------------------------------------
+
+
+class _FakeStore:
+    closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _patch_main(
+    monkeypatch,
+    tmp_path,
+    *,
+    runner_result=None,
+    runner_raises=None,
+    store_raises=None,
+    settings_raises=None,
+    data_dir="default",
+    salt="salt",
+    contact_email="a@b.c",
+    project_url="https://x",
+    client_obj=None,
+    runner_script=None,
+):
+    """Patch everything main builds, so no DB or network is touched."""
+    from types import SimpleNamespace
+
+    import backend.common.config as config
+    import backend.crawler.pg_store as pg_store
+    import backend.crawler.run as run_module
+
+    store = _FakeStore()
+    client = client_obj or SimpleNamespace(
+        closed=False,
+        close=lambda: setattr(client, "closed", True),
+        local_stop_active=lambda: None,
+    )
+    alerts: list[tuple[str, str]] = []
+    created = {"clients": 0}
+
+    def get_settings():
+        if settings_raises is not None:
+            raise settings_raises
+        return SimpleNamespace(
+            log_level="INFO",
+            data_dir=tmp_path if data_dir == "default" else data_dir,
+            contact_email=contact_email,
+            project_url=project_url,
+        )
+
+    def require_salt(settings):
+        if salt is None:
+            raise RuntimeError("ELO_ACCOUNT_HASH_SALT is not set")
+        return salt
+
+    monkeypatch.setattr(config, "get_settings", get_settings)
+    monkeypatch.setattr(config, "require_account_hash_salt", require_salt)
+    monkeypatch.setattr(run_module, "configure_logging", lambda level: None)
+
+    def from_settings(settings):
+        if store_raises is not None:
+            raise store_raises
+        return store
+
+    def create_client(*a, **k):
+        created["clients"] += 1
+        return client
+
+    monkeypatch.setattr(pg_store.PostgresStateStore, "from_settings", staticmethod(from_settings))
+    monkeypatch.setattr(run_module.SafeHttpClient, "create", create_client)
+    monkeypatch.setattr(run_module, "CharacterFetcher", lambda **k: None)
+
+    class FakeRunner:
+        def __init__(self, **kw) -> None:
+            pass
+
+        def run_forever(self, *, max_cycles=None) -> int:
+            if runner_script is not None:
+                return runner_script(client)
+            if runner_raises is not None:
+                raise runner_raises
+            return runner_result
+
+    monkeypatch.setattr(run_module, "CrawlRunner", FakeRunner)
+    monkeypatch.setattr(
+        run_module, "_default_alert", lambda m, *, level="error": alerts.append((m, level))
+    )
+    return SimpleNamespace(store=store, client=client, alerts=alerts, created=created)
+
+
+def _marker(tmp_path):
+    return tmp_path / "crawler-stopped.txt"
+
+
+def test_main_returns_the_runner_code(monkeypatch, tmp_path) -> None:
+    from backend.crawler.run import main
+
+    fx = _patch_main(monkeypatch, tmp_path, runner_result=0)
+    assert main([]) == 0
+    assert fx.store.closed and fx.client.closed and fx.alerts == []
+    assert not _marker(tmp_path).exists()
+
+
+def test_main_refusal_exits_1_and_writes_the_marker(monkeypatch, tmp_path) -> None:
+    from backend.crawler.run import main
+
+    fx = _patch_main(monkeypatch, tmp_path, runner_result=1)
+    assert main([]) == 1
+    assert fx.store.closed and fx.client.closed and fx.alerts == []
+    text = _marker(tmp_path).read_text(encoding="utf-8")
+    assert "refusal" in text and "UTC" in text
+
+
+def test_main_ctrl_c_exits_0(monkeypatch, tmp_path) -> None:
+    from backend.crawler.run import main
+
+    fx = _patch_main(monkeypatch, tmp_path, runner_raises=KeyboardInterrupt())
+    assert main([]) == 0
+    assert fx.store.closed and fx.client.closed and fx.alerts == []
+    assert not _marker(tmp_path).exists()
+
+
+def test_main_crash_exits_3_with_an_alert_and_no_marker(monkeypatch, tmp_path, caplog) -> None:
+    from backend.crawler.run import main
+
+    fx = _patch_main(monkeypatch, tmp_path, runner_raises=RuntimeError("boom"))
+    assert main([]) == 3
+    assert fx.alerts == [("crawler crashed: RuntimeError", "error")]
+    assert fx.store.closed and fx.client.closed
+    assert "RuntimeError" in caplog.text and "boom" in caplog.text
+    assert not _marker(tmp_path).exists()
+
+
+def test_main_setup_failure_exits_3(monkeypatch, tmp_path) -> None:
+    from backend.crawler.run import main
+
+    fx = _patch_main(monkeypatch, tmp_path, store_raises=ConnectionError("db down"))
+    assert main([]) == 3
+    assert fx.alerts == [("crawler crashed: ConnectionError", "error")]
+    assert not _marker(tmp_path).exists()
+
+
+def test_main_refusal_outside_the_cycle_exits_1_with_marker(monkeypatch, tmp_path) -> None:
+    from backend.crawler.errors import CrawlerError
+    from backend.crawler.run import main
+
+    fx = _patch_main(monkeypatch, tmp_path, runner_raises=CrawlerError("refused"))
+    assert main([]) == 1
+    assert fx.alerts == []
+    assert _marker(tmp_path).exists()
+
+
+def test_main_crash_survives_an_alert_failure(monkeypatch, tmp_path) -> None:
+    import backend.crawler.run as run_module
+    from backend.crawler.run import main
+
+    _patch_main(monkeypatch, tmp_path, runner_raises=RuntimeError("boom"))
+
+    def broken(message, *, level="error"):
+        raise OSError("no network")
+
+    monkeypatch.setattr(run_module, "_default_alert", broken)
+    assert main([]) == 3
+
+
+# --- a refusal hidden behind another exception ---
+
+
+def _hidden(refusal, outer, *, how):
+    """Raise `outer` so that `refusal` is its __context__ (while handling) or __cause__."""
+    try:
+        try:
+            raise refusal
+        except type(refusal) as inner:
+            if how == "cause":
+                raise outer from inner
+            raise outer  # noqa: B904 - the implicit __context__ is what this case tests
+    except BaseException as exc:
+        return exc
+
+
+@pytest.mark.parametrize("how", ["context", "cause"])
+@pytest.mark.parametrize("refusal_name", ["RateLimitedError", "CircuitOpenError"])
+def test_main_refusal_behind_another_error_exits_1(monkeypatch, tmp_path, how, refusal_name):
+    from sqlalchemy.exc import OperationalError
+
+    import backend.crawler.errors as errors
+    from backend.crawler.run import main
+
+    refusal = (
+        errors.RateLimitedError(60.0)
+        if refusal_name == "RateLimitedError"
+        else errors.CircuitOpenError(None)
+    )
+    outer = OperationalError("ROLLBACK", {}, Exception("connection lost"))
+    fx = _patch_main(monkeypatch, tmp_path, runner_raises=_hidden(refusal, outer, how=how))
+    assert main([]) == 1
+    assert fx.alerts == []
+    assert _marker(tmp_path).exists()
+
+
+def test_main_rollback_failing_while_a_429_propagates(monkeypatch, tmp_path) -> None:
+    """The real shape: the session factory's exit raises OperationalError during a 429."""
+    from sqlalchemy.exc import OperationalError
+
+    import backend.crawler.run as run_module
+    from backend.crawler.errors import RateLimitedError
+    from backend.crawler.run import main
+
+    fx = _patch_main(monkeypatch, tmp_path, runner_result=0)
+
+    @contextmanager
+    def failing_rollback():
+        try:
+            yield None
+        finally:
+            raise OperationalError("ROLLBACK", {}, Exception("connection lost"))
+
+    class Boom:
+        def __init__(self, **kw) -> None:
+            pass
+
+        def run_forever(self, **kw):
+            with failing_rollback():
+                raise RateLimitedError(60.0)
+
+    monkeypatch.setattr(run_module, "CrawlRunner", Boom)
+    assert main([]) == 1
+    assert fx.alerts == []
+    assert _marker(tmp_path).exists()
+
+
+def test_find_refusal_handles_cycles_and_misses() -> None:
+    from backend.crawler.errors import RateLimitedError
+    from backend.crawler.run import _find_refusal
+
+    a, b = RuntimeError("a"), ValueError("b")
+    a.__context__ = b
+    b.__context__ = a  # a cycle with no refusal in it
+    assert _find_refusal(a) is None
+    refusal = RateLimitedError(1.0)
+    b.__cause__ = refusal
+    assert _find_refusal(a) is refusal
+
+
+# --- the stop marker blocks every start ---
+
+
+def test_main_is_refused_while_the_marker_exists(monkeypatch, tmp_path) -> None:
+    from backend.crawler.run import main
+
+    _marker(tmp_path).write_text("crawler stopped by a refusal\nstopped at x\n", encoding="utf-8")
+    fx = _patch_main(monkeypatch, tmp_path, runner_result=0)
+    assert main([]) == 1
+    assert fx.created["clients"] == 0  # nothing built, so no GGG request
+    assert fx.alerts == [
+        (
+            "crawler start refused: crawler-stopped.txt exists (crawler stopped by a refusal); "
+            "delete it after checking the log",
+            "error",
+        )
+    ]
+    assert _marker(tmp_path).exists()  # code never deletes it
+
+
+# --- config errors give 4, a held lock gives 5 ---
+
+
+@pytest.mark.parametrize(
+    ("overrides", "text"),
+    [
+        ({"data_dir": None}, "ELO_DATA_DIR"),
+        ({"salt": None}, "SALT"),
+        ({"contact_email": None}, "ELO_CONTACT_EMAIL"),
+        ({"project_url": "  "}, "ELO_PROJECT_URL"),
+        ({"settings_raises": ValueError("secret value in message")}, "settings are invalid"),
+    ],
+)
+def test_main_config_errors_exit_4_without_marker(monkeypatch, tmp_path, overrides, text):
+    from backend.crawler.run import main
+
+    fx = _patch_main(monkeypatch, tmp_path, runner_result=0, **overrides)
+    assert main([]) == 4
+    assert fx.created["clients"] == 0
+    assert len(fx.alerts) == 1 and "not configured" in fx.alerts[0][0] and text in fx.alerts[0][0]
+    assert "secret value" not in fx.alerts[0][0]
+    assert not _marker(tmp_path).exists()
+
+
+def test_a_refusal_is_never_mapped_to_4(monkeypatch, tmp_path) -> None:
+    from backend.crawler.errors import MissingContactInfoError
+    from backend.crawler.run import main
+
+    # Contact info present at start, but a MissingContactInfoError surfaces later: still a refusal.
+    _patch_main(monkeypatch, tmp_path, runner_raises=MissingContactInfoError("x"))
+    assert main([]) == 1
+    assert _marker(tmp_path).exists()
+
+
+def test_main_exits_5_when_another_crawler_holds_the_lock(monkeypatch, tmp_path) -> None:
+    from backend.crawler.guard import SingleInstanceLock
+    from backend.crawler.run import main
+
+    other = SingleInstanceLock(tmp_path / "crawler.lock")
+    assert other.acquire()
+    try:
+        fx = _patch_main(monkeypatch, tmp_path, runner_result=0)
+        assert main([]) == 5
+        assert fx.created["clients"] == 0
+        assert fx.alerts == [("another crawler is running", "error")]
+        assert not _marker(tmp_path).exists()
+    finally:
+        other.release()
+
+
+def test_main_releases_its_lock(monkeypatch, tmp_path) -> None:
+    from backend.crawler.guard import SingleInstanceLock
+    from backend.crawler.run import main
+
+    _patch_main(monkeypatch, tmp_path, runner_result=0)
+    assert main([]) == 0
+    again = SingleInstanceLock(tmp_path / "crawler.lock")
+    assert again.acquire()
+    again.release()
+
+
+# --- a stop held in memory must survive a crash exit (N1) ---
+
+
+def _real_client(store, clock, handler):
+    from .ggg_shapes import make_client
+
+    return make_client(store, clock, handler)
+
+
+def _db_failure() -> Exception:
+    from sqlalchemy.exc import OperationalError
+
+    return OperationalError("INSERT", {}, Exception("connection lost"))
+
+
+def _break_breaker_writes(client, monkeypatch) -> None:
+    def fail(*a, **k):
+        raise _db_failure()
+
+    monkeypatch.setattr(client._breaker, "hard_stop", fail)
+    monkeypatch.setattr(client._breaker, "trip", fail)
+
+
+def test_hard_stop_in_memory_then_db_error_is_a_refusal(monkeypatch, tmp_path, store, clock):
+    from backend.crawler.run import main
+
+    client = _real_client(store, clock, lambda req: httpx.Response(200))
+    _break_breaker_writes(client, monkeypatch)
+
+    def script(c):
+        c._hard_stop_now("policy mismatch")  # the DB write fails inside, and is swallowed
+        raise _db_failure()
+
+    fx = _patch_main(monkeypatch, tmp_path, client_obj=client, runner_script=script)
+    assert main([]) == 1
+    assert fx.alerts == []
+    text = _marker(tmp_path).read_text(encoding="utf-8")
+    assert "(hard stop in memory)" in text and "policy mismatch" not in text
+
+
+def test_active_429_block_then_db_error_is_a_refusal(monkeypatch, tmp_path, store, clock):
+    from backend.crawler.errors import RateLimitedError
+    from backend.crawler.leagues import fetch_leagues
+    from backend.crawler.run import main
+
+    client = _real_client(
+        store, clock, lambda req: httpx.Response(429, headers={"Retry-After": "60"})
+    )
+    _break_breaker_writes(client, monkeypatch)
+
+    def script(c):
+        with pytest.raises(RateLimitedError):
+            fetch_leagues(c)
+        raise _db_failure()  # raised outside the except: no __context__ link to the 429
+
+    _patch_main(monkeypatch, tmp_path, client_obj=client, runner_script=script)
+    assert main([]) == 1
+    assert "(rate block in memory)" in _marker(tmp_path).read_text(encoding="utf-8")
+
+
+def test_expired_429_block_then_db_error_is_a_crash(monkeypatch, tmp_path, store, clock):
+    from backend.crawler.errors import RateLimitedError
+    from backend.crawler.leagues import fetch_leagues
+    from backend.crawler.run import main
+
+    client = _real_client(
+        store, clock, lambda req: httpx.Response(429, headers={"Retry-After": "60"})
+    )
+    _break_breaker_writes(client, monkeypatch)
+
+    def script(c):
+        with pytest.raises(RateLimitedError):
+            fetch_leagues(c)
+        clock.advance(40 * 24 * 3600)  # beyond any hold
+        raise _db_failure()
+
+    fx = _patch_main(monkeypatch, tmp_path, client_obj=client, runner_script=script)
+    assert main([]) == 3
+    assert fx.alerts == [("crawler crashed: OperationalError", "error")]
+    assert not _marker(tmp_path).exists()
+
+
+def test_local_stop_active_reports_nothing_on_a_fresh_client(store, clock) -> None:
+    client = _real_client(store, clock, lambda req: httpx.Response(200))
+    assert client.local_stop_active() is None
+
+
+def test_crash_before_the_client_exists_is_still_3(monkeypatch, tmp_path) -> None:
+    from backend.crawler.run import main
+
+    _patch_main(monkeypatch, tmp_path, store_raises=ConnectionError("db down"))
+    assert main([]) == 3
+    assert not _marker(tmp_path).exists()
+
+
+def test_close_failure_does_not_hide_a_refusal(monkeypatch, tmp_path) -> None:
+    from types import SimpleNamespace
+
+    from backend.crawler.run import main
+
+    def bad_close():
+        raise _db_failure()
+
+    client = SimpleNamespace(close=bad_close, local_stop_active=lambda: None)
+    _patch_main(monkeypatch, tmp_path, client_obj=client, runner_result=1)
+    assert main([]) == 1
+    assert _marker(tmp_path).exists()
+
+
+def test_marker_names_the_refusal_class_never_the_message(monkeypatch, tmp_path) -> None:
+    from backend.crawler.errors import RateLimitedError
+    from backend.crawler.run import main
+
+    _patch_main(monkeypatch, tmp_path, runner_raises=RateLimitedError(5.0, "secret message"))
+    assert main([]) == 1
+    text = _marker(tmp_path).read_text(encoding="utf-8")
+    assert "crawler stopped by a refusal (RateLimitedError)" in text
+    assert "secret message" not in text
+
+
+# --- the marker could not be written (S5) ---
+
+
+def test_marker_write_failure_is_logged_and_alerted_exit_code_unchanged(
+    monkeypatch, tmp_path, caplog
+) -> None:
+    import builtins
+    from pathlib import Path
+
+    import backend.crawler.guard as guard
+    from backend.crawler.run import main
+
+    def deny(path, *a, **k):
+        if Path(path).name == "crawler-stopped.txt":
+            raise PermissionError("denied")
+        return builtins.open(path, *a, **k)
+
+    fx = _patch_main(monkeypatch, tmp_path, runner_result=1)
+    monkeypatch.setattr(guard, "open", deny, raising=False)
+    assert main([]) == 1
+    message = "stop marker could not be written: disable the ELO crawler task (PermissionError)"
+    assert fx.alerts == [(message, "error")]
+    assert message in caplog.text
+
+
+def test_existing_marker_is_silent(tmp_path, caplog) -> None:
+    from backend.crawler.guard import write_stop_marker
+
+    (tmp_path / "crawler-stopped.txt").write_text("first\n", encoding="utf-8")
+    sent: list[str] = []
+    write_stop_marker(tmp_path, "second", alert=sent.append)
+    assert sent == [] and "could not be written" not in caplog.text
+    assert (tmp_path / "crawler-stopped.txt").read_text(encoding="utf-8") == "first\n"
+
+
+def test_exit_0_with_a_stop_in_memory_is_a_refusal(monkeypatch, tmp_path, store, clock):
+    from backend.crawler.run import main
+
+    client = _real_client(store, clock, lambda req: httpx.Response(200))
+    _break_breaker_writes(client, monkeypatch)
+
+    def script(c):
+        c._hard_stop_now("policy mismatch")
+        return 0  # e.g. the max-cycles cap was reached
+
+    _patch_main(monkeypatch, tmp_path, client_obj=client, runner_script=script)
+    assert main([]) == 1
+    assert "(hard stop in memory)" in _marker(tmp_path).read_text(encoding="utf-8")
+
+
+def test_ctrl_c_with_a_stop_in_memory_is_a_refusal(monkeypatch, tmp_path, store, clock):
+    from backend.crawler.run import main
+
+    client = _real_client(store, clock, lambda req: httpx.Response(200))
+    _break_breaker_writes(client, monkeypatch)
+
+    def script(c):
+        c._hard_stop_now("policy mismatch")
+        raise KeyboardInterrupt
+
+    _patch_main(monkeypatch, tmp_path, client_obj=client, runner_script=script)
+    assert main([]) == 1
+    assert "(hard stop in memory)" in _marker(tmp_path).read_text(encoding="utf-8")
+
+
+def test_exit_0_and_ctrl_c_without_a_stop_stay_0(monkeypatch, tmp_path, store, clock):
+    from backend.crawler.run import main
+
+    client = _real_client(store, clock, lambda req: httpx.Response(200))
+
+    def interrupted(c):
+        raise KeyboardInterrupt
+
+    _patch_main(monkeypatch, tmp_path, client_obj=client, runner_script=lambda c: 0)
+    assert main([]) == 0
+    _patch_main(monkeypatch, tmp_path, client_obj=client, runner_script=interrupted)
+    assert main([]) == 0
+    assert not _marker(tmp_path).exists()

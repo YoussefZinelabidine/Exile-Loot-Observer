@@ -128,6 +128,17 @@ class SafeHttpClient:
         """Close the underlying httpx client."""
         self._client.close()
 
+    def local_stop_active(self) -> str | None:
+        """Read-only: the kind of in-memory stop in force ('hard stop in memory' or
+        'rate block in memory'), else None. The flags are set even when the DB write failed (and
+        also when it succeeded), so a crash or clean exit can still tell the crawler was told to
+        stop."""
+        if self._local_hard_stop:
+            return "hard stop in memory"
+        if self._local_block_until is not None and self._clock() < self._local_block_until:
+            return "rate block in memory"
+        return None
+
     def _block_locally(self, until: datetime) -> None:
         if self._local_block_until is None or until > self._local_block_until:
             self._local_block_until = until
