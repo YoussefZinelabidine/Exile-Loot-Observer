@@ -5,6 +5,9 @@ rem itself refuses outside 01:00-06:00 local and stops at 06:00. Output goes to
 rem ELO_DATA_DIR\logs\validate-YYYY-MM-DD.log (local date). Change ELO_LEAGUE when a new league starts.
 setlocal
 set "ELO_LEAGUE=Covens"
+rem First nights: a smoke-sized run until the trade policy names and limits are confirmed live
+rem (P5-1). Clear the value to use the full hard-coded nightly caps.
+set "ELO_VALIDATE_LIMITS=--max-searches 2 --max-fetches 4"
 cd /d "%~dp0..\.."
 for /f "usebackq delims=" %%d in (`.venv\Scripts\python.exe -c "from backend.common.config import get_settings; print(get_settings().data_dir or '')"`) do set "DATA_DIR=%%d"
 if "%DATA_DIR%"=="" (

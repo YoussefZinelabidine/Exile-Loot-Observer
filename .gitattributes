@@ -9,3 +9,5 @@ shared/fixtures/** -text
 *.ico binary
 *.icns binary
 *.gz binary
+*.cmd text eol=crlf
+*.bat text eol=crlf
