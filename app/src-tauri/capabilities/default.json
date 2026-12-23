@@ -7,6 +7,12 @@
     "core:default",
     "clipboard-manager:allow-read-text",
     "clipboard-manager:allow-write-text",
-    "store:default"
+    "store:default",
+    "allow-download-snapshot-file",
+    "allow-snapshot-base-url",
+    "allow-snapshot-cache-read",
+    "allow-snapshot-cache-write",
+    "allow-snapshot-cache-remove",
+    "allow-snapshot-cache-list"
   ]
 }

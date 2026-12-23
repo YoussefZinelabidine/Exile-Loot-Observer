@@ -90,7 +90,7 @@ pub async fn download_snapshot_file(url: String) -> Result<Response, String> {
     if !resp.status().is_success() {
         return Err(format!("server: HTTP {}", resp.status().as_u16()));
     }
-    if resp.content_length().map_or(false, |n| n > MAX_BYTES as u64) {
+    if resp.content_length().is_some_and(|n| n > MAX_BYTES as u64) {
         return Err("server: file is too large".into());
     }
     let mut bytes: Vec<u8> = Vec::new();

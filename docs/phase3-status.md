@@ -51,6 +51,14 @@ Decisions: `docs/decisions.md`, Phase 3 section (P3-1 … P3-21).
 - Accepted gap: a native (non-Python) crash of the crawler while it holds a stop that could not be saved because the DB was down.
 - Not yet done: owner setup (Docker Desktop settings, power, registering the tasks), then the first supervised run.
 
+## 2026-12-02 overlay Rust part (P3-F1R)
+
+- Windows SDK 10.0.22621 installed in `D:\Windows Kits\10`; the app's Rust compiles.
+- P3-F1R done and reviewed (FAIL, then PASS after two fix rounds; decisions P3-34…P3-36): copy flow, clipboard with sequence numbers, hotkeys and Esc driven by a foreground WinEvent hook, overlay shown and made click-through with raw Win32 (never activates), panel rectangle reported by the web layer, per-window command permissions. Rust 61 passed + 1 known failure; app 217 passed; clippy clean.
+- Remaining review nits (accepted, not blocking): a spurious Esc error only after a 2 s native-thread stall; the sequence-number timing assumption at `EmptyClipboard`; panel `seq` after a backwards clock change on page reload.
+- Separate small job: `snapshot_cache::tests::refuses_other_names` fails (`manifest.json.gz` accepted) and `cargo fmt` drift in `main.rs`, `snapshot_cache.rs`, `snapshot_download.rs` — both pre-existing.
+- Not yet done: the owner's in-game checklist (`app/src-tauri/OVERLAY.md` and the P3-F1R hand-off).
+
 ## Known
 
 - Trade-site category ids in `backend/snapshot/classes.py` are unverified.

@@ -1,7 +1,7 @@
 // The overlay's only contact with the operating system. Everything the overlay controller needs from
 // Windows goes through this interface, so the state machine can be tested with a fake.
 // The real implementation (tauri-bridge.ts) calls Rust commands and listens to Rust events that are specified
-// in src-tauri/OVERLAY.md and do not exist yet: they need the Windows SDK to be written and tested.
+// in src-tauri/OVERLAY.md and implemented in src-tauri/src/overlay/.
 
 export interface Point {
   x: number;
@@ -63,6 +63,14 @@ export interface NativeBridge {
   onEscape(cb: () => void): () => void;
   showOverlay(): Promise<void>;
   hideOverlay(): Promise<void>;
+  /**
+   * The panel's rectangle in overlay-window CSS pixels (relative to the window), or null when the panel is hidden
+   * (P3-34, answer 2). While a rectangle is set, Rust turns mouse input on for the window only while the cursor is
+   * inside it; everywhere else the window stays click-through. The bubble never takes input.
+   * `seq` increases with every call: the calls are asynchronous and can be applied out of order, so Rust ignores
+   * any call whose `seq` is not newer than the last one it applied.
+   */
+  setPanelRect(rect: Rect | null, seq: number): Promise<void>;
 }
 
 /** Time source, injected so tests can run without waiting. */

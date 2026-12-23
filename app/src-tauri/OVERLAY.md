@@ -1,10 +1,11 @@
-# Overlay: the Rust specification (interface stub, NOT implemented)
+# Overlay: the Rust specification (implemented in `src/overlay/`, job P3-F1R)
 
 The TypeScript overlay (`src/lib/overlay/`, window entry `overlay.html` + `src/overlay/`) is finished and tested
 against a fake `NativeBridge` that follows this contract. The real bridge, `src/lib/overlay/tauri-bridge.ts`, calls
-the commands and listens to the events below. None of them exist yet: they need the Windows SDK to be written and
-tested. Until then the overlay window stays hidden and nothing happens when a hotkey is pressed; the web layer logs
-each failing call once.
+the commands and listens to the events below. They are implemented in `src-tauri/src/overlay/` (one module per
+concern: `copy`, `clipboard`, `keys`, `foreground`, `geometry`, `hotkeys`, `native`, `window`, `item_text`); the
+Windows calls sit behind small traits and are faked in the Rust unit tests. The three questions that were open
+are answered under "Decisions (P3-34)" at the end.
 
 Division of work (decision P3-15): everything time-critical or Windows-specific is native and lives in **one
 command** (`overlay_copy_item`) plus the event sources. The overlay window only renders and keeps UI state (what is
@@ -20,10 +21,10 @@ Rust requirements:
 - `overlay_show` / `overlay_hide` show and hide it. It must be shown **without activating** (`WS_EX_NOACTIVATE`,
   `SW_SHOWNOACTIVATE`) and must **never become the foreground window**, so the game keeps keyboard focus and never
   sees a focus change. Size and move it to exactly `overlay_game_monitor_bounds` (the game's monitor).
-- **Click-through** (`WS_EX_TRANSPARENT` / `set_ignore_cursor_events(true)`) for everything except the panel: the
+- **Click-through** (`WS_EX_TRANSPARENT`, set with raw Win32 calls) for everything except the panel: the
   bubble never blocks the game; while the panel is shown, only the panel's rectangle takes mouse input (so it can be
-  scrolled and clicked) and the rest still passes through. The webview can report the panel rectangle, or Rust can
-  toggle hit-testing by cursor position.
+  scrolled and clicked) and the rest still passes through. The web layer reports the panel rectangle with
+  `overlay_set_panel_rect`; Rust watches the cursor (about every 30 ms) and toggles input (see "Decisions").
 - The overlay window and the main window have separate JS contexts. The overlay never downloads data: it re-reads
   the cache folder when the main window emits `elo://snapshot-updated` (and every 30 minutes as a safety net).
 
@@ -80,9 +81,10 @@ that setting (Phase 4).
 | --- | --- | --- |
 | `overlay_is_game_foreground` | `bool` | The strict PoE-process check of step 5, nothing else. Fallback poll every 500 ms next to the `elo://foreground` events. |
 | `overlay_cursor_position` | `{ x, y }` | Same coordinate space as the bounds. |
-| `overlay_game_monitor_bounds` | `{ x, y, width, height }` | The monitor the game window is on. Decide and document physical vs logical pixels (DPI scaling); the overlay window and both commands must agree. |
+| `overlay_game_monitor_bounds` | `{ x, y, width, height }` | The monitor the game window is on, in **logical pixels** (see "Decisions"). |
 | `overlay_set_escape_active(active: bool)` | nothing | Registers or unregisters the global **Esc** hotkey. The web layer calls it with `true` whenever the panel is shown and `false` whenever it is hidden or stopped (P3-13), and records the new state only after the call succeeded. Esc is a global shortcut **only while the panel is open**; at all other times Esc goes to the game untouched. |
 | `overlay_show`, `overlay_hide` | nothing | See "The overlay window". |
+| `overlay_set_panel_rect(rect, seq)` | nothing | `rect` is `{ x, y, width, height }` in overlay-window CSS pixels (relative to the window) or `null` when the panel is hidden. Sent by the overlay view after the panel renders and when it moves or resizes. `seq` grows with every call (it starts at the clock); the command is async, so calls can be applied out of order, and Rust ignores a call whose `seq` is not newer than the last one applied. |
 
 Clipboard access is **not** done from the web layer: no clipboard plugin permission is granted to the overlay window.
 
@@ -100,8 +102,8 @@ keys are forgotten whenever focus leaves the game, and a `pressed` without a `re
 
 ### Hotkeys
 
-Registered from Rust with `RegisterHotKey` and `MOD_NOREPEAT` (or the global-shortcut plugin if it can express
-no-repeat), so holding the key gives one `WM_HOTKEY`, not a stream. They are registered **only while the game is the
+Registered from Rust with `RegisterHotKey` and `MOD_NOREPEAT` (chosen over the global-shortcut plugin, see
+"Decisions"), so holding the key gives one `WM_HOTKEY`, not a stream. They are registered **only while the game is the
 foreground window** (unregister when it is not, so Ctrl+D keeps working in other programs). Drive this from the
 foreground watcher below, not from polling.
 
@@ -119,15 +121,67 @@ game".
 
 ## Permissions
 
-Scope the commands per window with app-manifest permissions (`tauri_build::Attributes::app_manifest` with the
-commands listed), so only the `overlay` window can call the overlay commands and only the `main` window can call
-the snapshot commands. The `overlay` capability (`capabilities/overlay.json`) currently grants only
-`core:event:allow-listen` and `core:event:allow-unlisten`; add the overlay command permissions there when they
-exist. Nothing in the web layer registers global shortcuts, so no `global-shortcut:*` permission is granted.
+The commands are scoped per window with app-manifest permissions (`build.rs` lists every app command with
+`tauri_build::AppManifest::commands`; a command missing from that list would be callable from every window). The
+`overlay` capability (`capabilities/overlay.json`) grants the eight `overlay_*` commands, plus
+`core:event:allow-listen` / `allow-unlisten`, plus **read-only** access to the snapshot cache
+(`allow-snapshot-cache-read`, `allow-snapshot-cache-list`) because the overlay's loader re-reads the cache folder.
+The `main` capability (`capabilities/default.json`) grants the six snapshot commands (download, base URL, cache
+read / write / remove / list) and no overlay command. Nothing in the web layer registers global shortcuts or touches
+the clipboard, so no `global-shortcut:*` and no overlay-side `clipboard-manager:*` permission is granted.
 
-## Still open
+## Decisions (P3-34, owner answers of 2026-12-02)
 
-1. Physical vs logical pixels on high-DPI monitors.
-2. How the panel's click-capturing rectangle is reported to Rust (webview message, or Rust hit-tests).
-3. Whether the global Esc should be swallowed or passed on to the game while the panel is open (swallowing is the
-   obvious choice).
+1. **Pixels are logical.** `overlay_game_monitor_bounds` and `overlay_cursor_position` return the physical value
+   divided by the scale factor of the game's monitor (`GetDpiForMonitor`, effective dpi / 96), the same space as the
+   CSS pixels the overlay lays out with. The overlay window is placed on that monitor with its exact physical
+   rectangle, so one logical pixel is one CSS pixel. The cursor is converted with the game monitor's scale even if it
+   is on another monitor, so `cursor - bounds.origin` is always the position inside the overlay window.
+2. **The web layer reports the panel rectangle** with `overlay_set_panel_rect(rect | null)` (window CSS pixels).
+   While a rectangle is set, Rust checks the cursor every 30 ms and turns cursor events on only while the cursor is
+   inside the rectangle (right edge and bottom edge exclusive); at all other times, and whenever no rectangle is
+   set, the window is click-through. The bubble never takes input.
+3. **Esc while the panel is open is swallowed**: the global Esc hotkey is a registered hotkey, so the game does not
+   see that key press. It is registered only while the panel is open (`overlay_set_escape_active(true)`) and the game
+   is the foreground window.
+
+### Hotkey mechanism: `RegisterHotKey`, not the global-shortcut plugin
+
+The plugin (global-hotkey 0.8) can express no-repeat and does report releases, but ELO needs three things it does
+not give directly: registration driven by the foreground hook on the same thread (so the keys are free in every
+other program), a `released` for **every held key at the moment the hotkeys are unregistered**, and a release
+defined as "the main key D is up" (not "any key of the combination"). So `src/overlay/native.rs` runs one thread
+with a message loop that owns `RegisterHotKey` (with `MOD_NOREPEAT`), `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`, a
+15 ms release timer (only while a hotkey is held) and the 30 ms panel timer (only while a rectangle is set). The
+logic is in `hotkeys.rs` behind a `HotkeyHost` trait and is unit tested. The global-shortcut plugin stays
+registered in `lib.rs` as before but is not used.
+
+### Notes on the implementation
+
+- The overlay window is declared with `focusable: false` (`WS_EX_NOACTIVATE`). After setup it is shown, hidden,
+  placed and made click-through **only with raw Win32 calls** (`window.rs`, decision P3-35): `ShowWindow(SW_SHOWNOACTIVATE)`
+  plus `SetWindowPos(HWND_TOPMOST, SWP_NOACTIVATE)`, `ShowWindow(SW_HIDE)`, `WS_EX_TRANSPARENT | WS_EX_LAYERED` toggled
+  with `SetWindowLongPtrW` and a no-activate frame refresh, and `SetWindowPos(SWP_NOACTIVATE)` for position and
+  size. Tao's `show`, `hide`, `set_ignore_cursor_events` and other flag setters are never used, because tao shows
+  with `SW_SHOW` and re-applies its flags on every change. The code logs a warning (in `overlay_show` and on every
+  foreground event) if the overlay window ever becomes the foreground window.
+- The click-through state and the panel watch are changed together under one lock, so they cannot disagree. The
+  panel hit test uses the overlay window's real rectangle and dpi (`GetWindowRect`, `GetDpiForWindow`), so it stays
+  right if the game moves to another monitor.
+- The copy flow accepts item text only when `GetClipboardSequenceNumber` differs from the number recorded after
+  ELO's own last clipboard write (step 4 and every restore; the number is read inside the write, before the
+  clipboard is closed), so the clipboard is opened only when something changed, and an old item that is still or again on the
+  clipboard is never taken for the game's copy and never ends the late watch. A failed `SendInput` undoes step 4
+  regardless of the `restore` setting.
+- `overlay_set_escape_active(true)` returns an error if `RegisterHotKey(Esc)` fails while the game is foreground
+  (if the game is not foreground, Esc is registered when it comes back and the call succeeds).
+- A foreground event that arrives while the native thread is busy (for example inside a click-through change that
+  waits for the main thread) is not dropped: the hook callback posts `WM_FOREGROUND_CHANGED` to the thread's own
+  queue, and the handler reads the current foreground window. A timed-out `overlay_set_escape_active(true)` is
+  undone by the native thread, so Esc is never left registered while the web layer believes it failed.
+- The overlay code is Windows-only: the `windows` crate and the `overlay` module are gated with `cfg(windows)`.
+- If Path of Exile runs as administrator and ELO does not, Windows drops the injected Ctrl+C (UIPI) and every copy
+  ends as `no_text`. Run both at the same level.
+- The clipboard is owned by the overlay window while ELO writes to it (`SetClipboardData` fails without an owner).
+- An empty previous clipboard is restored as empty (so a copied item does not stay behind).
+- Exclusive-fullscreen games cannot show a topmost window; use windowed fullscreen.

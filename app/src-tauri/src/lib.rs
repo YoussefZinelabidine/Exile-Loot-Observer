@@ -1,20 +1,49 @@
+// The overlay is Windows-only (Win32 hotkeys, clipboard, window handling).
+#[cfg(windows)]
+mod overlay;
 mod snapshot_cache;
 mod snapshot_download;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_store::Builder::new().build())
+        .plugin(tauri_plugin_store::Builder::new().build());
+
+    #[cfg(windows)]
+    let builder = builder
+        .setup(|app| {
+            overlay::setup(app);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             snapshot_download::download_snapshot_file,
             snapshot_download::snapshot_base_url,
             snapshot_cache::snapshot_cache_read,
             snapshot_cache::snapshot_cache_write,
             snapshot_cache::snapshot_cache_remove,
-            snapshot_cache::snapshot_cache_list
-        ])
+            snapshot_cache::snapshot_cache_list,
+            overlay::overlay_copy_item,
+            overlay::overlay_is_game_foreground,
+            overlay::overlay_cursor_position,
+            overlay::overlay_game_monitor_bounds,
+            overlay::overlay_set_escape_active,
+            overlay::overlay_show,
+            overlay::overlay_hide,
+            overlay::overlay_set_panel_rect
+        ]);
+    #[cfg(not(windows))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        snapshot_download::download_snapshot_file,
+        snapshot_download::snapshot_base_url,
+        snapshot_cache::snapshot_cache_read,
+        snapshot_cache::snapshot_cache_write,
+        snapshot_cache::snapshot_cache_remove,
+        snapshot_cache::snapshot_cache_list
+    ]);
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running ELO");
 }

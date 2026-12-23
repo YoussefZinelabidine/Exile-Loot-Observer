@@ -118,7 +118,7 @@ pub async fn snapshot_cache_list(app: AppHandle) -> Result<Vec<String>, String> 
     let mut names = Vec::new();
     for entry in fs::read_dir(&dir).map_err(|e| format!("cache: {e}"))? {
         let entry = entry.map_err(|e| format!("cache: {e}"))?;
-        if !entry.file_type().map_or(false, |t| t.is_file()) {
+        if !entry.file_type().is_ok_and(|t| t.is_file()) {
             continue;
         }
         let Some(name) = entry.file_name().to_str().map(str::to_string) else {

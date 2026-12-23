@@ -75,6 +75,11 @@ export class FakeBridge implements NativeBridge {
   escapeActive = false;
   copies = 0;
   copyCalls = 0;
+  /** Every panel rectangle the view reported, in order (null = panel hidden), and the latest one. */
+  panelRects: (Rect | null)[] = [];
+  panelRect: Rect | null = null;
+  /** The sequence numbers of those calls, in the order they were made. */
+  panelSeqs: number[] = [];
   /** Make a native call fail, to test error handling. */
   fail = { copy: false, cursor: false, foreground: false, show: false, hide: false, escape: false };
   /** Ordered record of calls that change something, for order assertions. */
@@ -186,6 +191,11 @@ export class FakeBridge implements NativeBridge {
     if (this.fail.hide) throw new Error("native side missing");
     this.shown = false;
     this.log.push("hide");
+  }
+  async setPanelRect(rect: Rect | null, seq: number) {
+    this.panelRect = rect ? { ...rect } : null;
+    this.panelRects.push(this.panelRect);
+    this.panelSeqs.push(seq);
   }
 
   /** The key goes down (Rust sends one `pressed`, never auto-repeat). */

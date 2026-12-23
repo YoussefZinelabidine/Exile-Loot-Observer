@@ -18,9 +18,8 @@ function on<T>(event: string, cb: (payload: T) => void): () => void {
 }
 
 /**
- * The real NativeBridge. The commands and events it uses are the interface stub specified in
- * src-tauri/OVERLAY.md: they are NOT implemented in Rust yet (that needs the Windows SDK). Until then the calls
- * reject (the controller logs that once and keeps the overlay hidden) and no events arrive.
+ * The real NativeBridge: the commands and events specified in src-tauri/OVERLAY.md and implemented in
+ * src-tauri/src/overlay/. Outside the Tauri app the calls reject (the controller logs that once) and no events arrive.
  * The clipboard is handled inside `overlay_copy_item`; the web layer never touches it.
  */
 export function createTauriBridge(): NativeBridge {
@@ -35,5 +34,6 @@ export function createTauriBridge(): NativeBridge {
     onEscape: (cb) => on<null>("elo://escape", () => cb()),
     showOverlay: () => invoke<void>("overlay_show"),
     hideOverlay: () => invoke<void>("overlay_hide"),
+    setPanelRect: (rect, seq) => invoke<void>("overlay_set_panel_rect", { rect, seq }),
   };
 }

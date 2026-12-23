@@ -34,7 +34,11 @@ void listen(SNAPSHOT_UPDATED_EVENT, () => void reload()).catch(() => {
   // not running inside the Tauri app
 });
 
-const controller = createOverlayController({ bridge: createTauriBridge(), getSnapshot: () => snapshot });
+const bridge = createTauriBridge();
+const controller = createOverlayController({ bridge, getSnapshot: () => snapshot });
 controller.start();
 
-export default mount(Overlay, { target: document.getElementById("overlay")!, props: { controller } });
+export default mount(Overlay, {
+  target: document.getElementById("overlay")!,
+  props: { controller, setPanelRect: (rect, seq) => bridge.setPanelRect(rect, seq) },
+});
