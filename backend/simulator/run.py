@@ -5,6 +5,9 @@ memory, builds the tier sets from the active RePoE files, simulates every tier s
 ``SimParams`` and stores one ``natural_rate_runs`` run with its rates. The full run takes about
 40 to 80 minutes; progress is logged at INFO (tier set n of m).
 
+``--if-missing`` does nothing (exit 0) when the active patch already has a stored run: the nightly
+pipeline uses it so a newly activated patch gets its rates before the aggregation needs them.
+
 ``--samples N`` is a trial run: with N below the default sample count the result is **not stored**
 (so a quick trial never becomes the rates the aggregation picks) unless ``--store`` is given.
 
@@ -74,6 +77,17 @@ def simulate_store(store: DataStore, params: SimParams) -> tuple[str, str, list[
     return document["game_patch"], repoe_version, rows
 
 
+def has_rates(
+    store: DataStore, scope: Callable[[], AbstractContextManager[Session]] = session_scope
+) -> bool:
+    """True when the active patch already has a stored natural rate run."""
+    from backend.aggregation.inputs import newest_natural_run
+
+    game_patch = build_patch_from_store(store).document["game_patch"]
+    with scope() as session:
+        return newest_natural_run(session, game_patch) is not None
+
+
 def should_store(params: SimParams, default: SimParams, force: bool) -> bool:
     return force or params.samples >= default.samples
 
@@ -126,6 +140,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--store", action="store_true", help="store the run even when --samples is below default"
     )
+    parser.add_argument(
+        "--if-missing",
+        action="store_true",
+        help="do nothing when the active patch already has stored rates",
+    )
     args = parser.parse_args(argv)
     settings = get_settings()
     setup_logging(settings.log_level)
@@ -136,4 +155,12 @@ def main(argv: list[str] | None = None) -> int:
     if not has_active_data(store):
         print("no active RePoE / poe.re version (run backend.importers.activate)", file=sys.stderr)
         return EXIT_NOT_CONFIGURED
+    if args.if_missing:
+        try:
+            if has_rates(store):
+                print("natural rates already stored for the active patch")
+                return EXIT_OK
+        except (BuildError, ImporterError, SQLAlchemyError) as exc:
+            print(f"rate check failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return EXIT_ERROR
     return run_simulation(store, samples=args.samples, force_store=args.store)

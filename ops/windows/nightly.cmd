@@ -26,6 +26,10 @@ rem Validation evaluation (P5-B1) first, so the daily file built next carries th
 rem "Not enough data" exits 0 and stores nothing; a failure never blocks the pipeline.
 ".venv\Scripts\python.exe" -m backend.validation --league "%ELO_LEAGUE%" >> "%LOG%" 2>&1
 echo ----- validation exit %ERRORLEVEL% >> "%LOG%"
+rem Natural roll rates (P4-B4 follow-up): only simulated when the active patch has none yet, e.g.
+rem right after new upstream data was activated. Takes 40-80 minutes then; seconds otherwise.
+".venv\Scripts\python.exe" -m backend.simulator --if-missing >> "%LOG%" 2>&1
+echo ----- simulator exit %ERRORLEVEL% >> "%LOG%"
 ".venv\Scripts\python.exe" -m backend.pipeline --league "%ELO_LEAGUE%" --date today >> "%LOG%" 2>&1
 set "RC=%ERRORLEVEL%"
 

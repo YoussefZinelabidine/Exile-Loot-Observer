@@ -81,6 +81,15 @@ def test_a_full_enough_run_is_stored(tmp_path, scope, test_engine, monkeypatch, 
     assert any("tier set 1 of 1" in r.message for r in caplog.records)
 
 
+@pytest.mark.db
+def test_has_rates_is_true_only_after_a_stored_run(tmp_path, scope, test_engine, monkeypatch):
+    monkeypatch.setattr(sim_run, "SimParams", _small_default(500))
+    store = stored(tmp_path)
+    assert sim_run.has_rates(store, scope=scope) is False
+    assert sim_run.run_simulation(store, scope=scope, out=lambda _line: None) == 0
+    assert sim_run.has_rates(store, scope=scope) is True
+
+
 def _small_default(samples: int):
     from backend.simulator.params import SimParams as Real
 

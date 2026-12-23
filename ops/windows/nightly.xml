@@ -3,7 +3,7 @@
      (README.md). Runs every day at 04:00 UTC: the start time ends in Z, so Windows keeps it in UTC
      ("Synchronize across time zones"). If the PC was off at 04:00, it runs as soon as it can
      (StartWhenAvailable). Only while the registering user is logged on (no stored password).
-     Stopped after 2 h. -->
+     Stopped after 4 h (a new patch adds a 40-80 minute roll simulation). -->
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Description>Exile Loot Observer nightly pipeline. See ops\windows\README.md.</Description>
@@ -39,7 +39,7 @@
     <Hidden>false</Hidden>
     <RunOnlyIfIdle>false</RunOnlyIfIdle>
     <WakeToRun>false</WakeToRun>
-    <ExecutionTimeLimit>PT2H</ExecutionTimeLimit>
+    <ExecutionTimeLimit>PT4H</ExecutionTimeLimit>
     <Priority>7</Priority>
   </Settings>
   <Actions Context="Author">
