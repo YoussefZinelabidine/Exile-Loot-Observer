@@ -121,19 +121,42 @@ def _excluded(league: LeagueInfo) -> bool:
     return any(bad in lowered for bad in _EXCLUDED_WORDS)
 
 
-def pick_league(leagues: list[LeagueInfo]) -> LeagueInfo:
+class LeagueChangeoverWait(CrawlerError):
+    """Two challenge leagues are listed and the newer one is still in its start pause."""
+
+
+def pick_league(leagues: list[LeagueInfo], now: datetime | None = None) -> LeagueInfo:
     """Return the one non-permanent softcore, non-SSF, non-Ruthless league.
 
     Permanent = a hard-coded set of ids (Standard, Hardcore and their SSF / Ruthless variants);
     everything else is non-permanent whether or not `endAt` is set. Leagues with rule Hardcore,
     NoParties or HardMode, or those words in the id, are excluded. Zero or several matches raise
     LeaguePickError.
+
+    Changeover: with `now` given and several matches, the newest league wins only when it is the
+    ONLY match GGG marks `category.current` and every other match has an earlier `startAt` (so a
+    softcore trade event league, which lacks the flag, never takes over). It wins once its start
+    pause (`NEW_LEAGUE_PAUSE`) is over; before that LeagueChangeoverWait is raised (the caller
+    waits, nothing is requested). Anything else stays ambiguous and raises LeaguePickError.
     """
     matches = [lg for lg in leagues if not _permanent(lg) and not _excluded(lg)]
-    if len(matches) != 1:
-        names = ", ".join(lg.id for lg in matches) or "none"
-        raise LeaguePickError(f"{len(matches)} leagues match the pick rule ({names}); stopping")
-    return matches[0]
+    if len(matches) == 1:
+        return matches[0]
+    if now is not None and len(matches) > 1:
+        current = [lg for lg in matches if lg.current is True]
+        if len(current) == 1:
+            newest = current[0]
+            start = newest.start_at
+            others = [lg.start_at for lg in matches if lg is not newest]
+            if start is not None and all(o is not None and o < start for o in others):
+                if now < start + NEW_LEAGUE_PAUSE:
+                    raise LeagueChangeoverWait(
+                        f"new league {newest.id} is in its start pause until "
+                        f"{(start + NEW_LEAGUE_PAUSE).isoformat()}"
+                    )
+                return newest
+    names = ", ".join(lg.id for lg in matches) or "none"
+    raise LeaguePickError(f"{len(matches)} leagues match the pick rule ({names}); stopping")
 
 
 def fetch_leagues(client: SafeHttpClient) -> list[LeagueInfo]:

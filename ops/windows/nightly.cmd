@@ -24,5 +24,16 @@ forfiles /p "%DATA_DIR%\logs" /m pipeline-*.log /d -30 /c "cmd /c del @path" >nu
 echo ===== %STARTED% nightly start (%ELO_LEAGUE%) >> "%LOG%"
 ".venv\Scripts\python.exe" -m backend.pipeline --league "%ELO_LEAGUE%" --date today >> "%LOG%" 2>&1
 set "RC=%ERRORLEVEL%"
+
+rem Update monitor (P4-C1): new league + upstream data versions. Report only; never downloads data.
+".venv\Scripts\python.exe" -m backend.crawler.monitor >> "%LOG%" 2>&1
+echo ----- monitor exit %ERRORLEVEL% >> "%LOG%"
+
+rem Nightly database backup (design 9.1): pg_dump of the Postgres container, keep the newest 7.
+if not exist "%DATA_DIR%\backups" mkdir "%DATA_DIR%\backups"
+docker exec exile_loot_observer pg_dump -U admin -d elo_db -Fc > "%DATA_DIR%\backups\elo_db-%TODAY%.dump" 2>> "%LOG%"
+echo ----- backup exit %ERRORLEVEL% >> "%LOG%"
+for /f "skip=7 delims=" %%f in ('dir /b /o-n "%DATA_DIR%\backups\elo_db-*.dump" 2^>nul') do del "%DATA_DIR%\backups\%%f"
+
 echo ===== nightly end, exit %RC% >> "%LOG%"
 exit /b %RC%

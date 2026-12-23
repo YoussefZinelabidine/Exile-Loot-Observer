@@ -58,6 +58,7 @@ from backend.crawler.http_client import SafeHttpClient
 from backend.crawler.ladder import LadderSnapshot, pull_ladder
 from backend.crawler.leagues import (
     AlertFn,
+    LeagueChangeoverWait,
     LeaguePickError,
     _default_alert,
     fetch_leagues,
@@ -80,6 +81,9 @@ EXIT_REFUSAL: Final[int] = 1
 EXIT_CRASH: Final[int] = 3
 EXIT_NOT_CONFIGURED: Final[int] = 4
 EXIT_ALREADY_RUNNING: Final[int] = 5
+
+PAUSE_CHECK_EVERY: Final[timedelta] = timedelta(minutes=15)
+PAUSE_LOG_EVERY: Final[timedelta] = timedelta(hours=1)
 
 SnapshotHook = Callable[[LadderSnapshot], None]
 SessionFactory = Callable[[], AbstractContextManager[Session]]
@@ -115,6 +119,7 @@ class CrawlRunner:
         max_unexpected_cycles: int = MAX_UNEXPECTED_CYCLES,
         max_fetch_stop_cycles: int = MAX_FETCH_STOP_CYCLES,
         max_characters: int | None = None,
+        data_dir: Path | None = None,
     ) -> None:
         if max_characters is not None and max_characters < 1:
             raise ValueError("max_characters must be at least 1")
@@ -135,6 +140,11 @@ class CrawlRunner:
         self._fetch_stop_streak = 0
         self._max_characters = max_characters
         self._characters_fetched = 0
+        # With a data dir the league list comes from the monitor's 6 h cache when fresh.
+        self._data_dir = data_dir
+        # After an unexpected response (e.g. a malformed ladder page) the next leagues read
+        # ignores the 6 h cache (it still goes through the limiter).
+        self._bypass_cache = False
 
     def _cap_reached(self) -> bool:
         return self._max_characters is not None and self._characters_fetched >= self._max_characters
@@ -144,8 +154,16 @@ class CrawlRunner:
         started = self._clock()
         fetch_outcome: FetchOutcome | None = None
         try:
-            leagues = fetch_leagues(self._client)
-            picked = pick_league(leagues)
+            if self._data_dir is not None:
+                from backend.crawler.monitor import read_leagues
+
+                leagues, _ = read_leagues(
+                    self._client, self._data_dir, started, bypass_cache=self._bypass_cache
+                )
+                self._bypass_cache = False
+            else:
+                leagues = fetch_leagues(self._client)
+            picked = pick_league(leagues, started)
             if picked.current is not True:
                 self._alert(
                     f"League {picked.id} is not marked current by GGG; crawling continues",
@@ -175,10 +193,14 @@ class CrawlRunner:
                     snapshot, deadline=started + self._interval, max_characters=remaining
                 )
                 self._characters_fetched += fetch_outcome.attempted
+        except LeagueChangeoverWait as exc:
+            logger.info("Waiting for the new league: %s", exc)
+            return CycleResult(False, "league changeover wait")
         except LeaguePickError as exc:
             self._alert(f"League pick failed, crawler stopped: {exc}", level="error")
             return CycleResult(True, f"league pick: {exc}")
         except UnexpectedResponseError as exc:
+            self._bypass_cache = True
             self._alert(f"Unexpected GGG response, cycle abandoned: {exc}", level="warning")
             return CycleResult(False, f"unexpected response: {exc}", unexpected=True)
         except httpx.HTTPError as exc:
@@ -281,6 +303,7 @@ def _run(args: argparse.Namespace, settings: Any, app_version: str, holder: dict
             salt=require_account_hash_salt(settings),
             fetcher=CharacterFetcher(client=client, session_factory=session_scope),
             max_characters=args.max_characters,
+            data_dir=Path(settings.data_dir) if settings.data_dir is not None else None,
         )
         return runner.run_forever(max_cycles=args.max_cycles)
     finally:
@@ -370,9 +393,32 @@ def main(argv: list[str] | None = None) -> int:
         _safe_alert("another crawler is running")
         return EXIT_ALREADY_RUNNING
     try:
+        try:
+            wait_for_league_pause(data_dir)
+        except KeyboardInterrupt:
+            return 0
         return _guarded(args, settings, app_version, data_dir)
     finally:
         lock.release()
+
+
+def wait_for_league_pause(
+    data_dir: Path, *, clock: Clock = system_clock, sleep: SleepFn = system_sleep
+) -> None:
+    """Hold (lock kept by the caller, no request sent) while the update monitor says a new league
+    is in its first 48 h; re-check every 15 min, log one line per hour. Ctrl+C
+    propagates (the caller exits 0 without a stop marker: waiting is not a refusal)."""
+    from backend.crawler.monitor import pause_reason
+
+    last_log = None
+    while (reason := pause_reason(data_dir, clock())) is not None:
+        now = clock()
+        if last_log is None or now - last_log >= PAUSE_LOG_EVERY:
+            logger.warning("Crawler waiting: %s", reason)
+            last_log = now
+        sleep(PAUSE_CHECK_EVERY.total_seconds())
+    if last_log is not None:
+        logger.info("League pause over; crawler continues")
 
 
 def _guarded(args: argparse.Namespace, settings: Any, app_version: str, data_dir: Path) -> int:

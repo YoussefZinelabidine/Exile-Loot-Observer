@@ -10,3 +10,8 @@ The only code allowed to send requests to GGG: safe HTTP client, the one shared 
   - Circuit breaker: any 429 stops all jobs for at least `Retry-After` (default 1 hour) and sends a Discord alert.
   - Logged out, one machine, owner's home IP, no proxies, no IP rotation, no multiple accounts. User-Agent names the app and a contact email.
 - **Development:** no live calls to GGG. Work from recorded responses and fixtures only.
+
+## Adaptive sampling and update monitor (P4-C1)
+
+- `sampling.py`: reorders (never adds to) the fetch queue; `ELO_ADAPTIVE_SAMPLING=0` restores the plain `priority.py` order. It has no access to the budget, limiter or breaker.
+- `python -m backend.crawler.monitor [--skip-leagues] [--skip-upstream] [--force-upstream]`: reads the leagues through the shared limiter (cached 6 h in `ELO_DATA_DIR/leagues-cache.json`, no force option), writes `new-league.json` and alerts on a new challenge league (the crawler then waits in-process until 48 h after `startAt`), and checks RePoE / poe.re / skill tree versions against the active ones (`upstream-status.json`, once per 6 h). Downloads and activates nothing.

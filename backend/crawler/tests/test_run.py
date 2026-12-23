@@ -1094,3 +1094,72 @@ def test_exit_0_and_ctrl_c_without_a_stop_stay_0(monkeypatch, tmp_path, store, c
     _patch_main(monkeypatch, tmp_path, client_obj=client, runner_script=interrupted)
     assert main([]) == 0
     assert not _marker(tmp_path).exists()
+
+
+def _changeover_leagues(clock, new_started_hours_ago):
+    from .ggg_shapes import league
+
+    new_start = (clock.now - timedelta(hours=new_started_hours_ago)).isoformat()
+    return [
+        league("Standard", category={"id": "Standard"}, start_at=None),
+        league("Covens", start_at="2026-09-01T20:00:00Z", category={"id": "Coven"}),
+        league("Dunes", start_at=new_start),
+    ]
+
+
+def test_changeover_waits_then_switches_to_the_newer_league(
+    pg_session, store, clock, server, salt
+) -> None:
+    r = runner(pg_session, store, clock, server, salt)
+    server.leagues = standard_leagues("Covens", start_at="2026-09-01T20:00:00Z")
+    assert r.run_cycle().reason == "ok"
+    server.leagues = _changeover_leagues(clock, 1)
+    server.requests.clear()
+    waiting = r.run_cycle()
+    assert not waiting.stop and waiting.reason == "league changeover wait"
+    assert server.paths() == ["/api/leagues"]  # no ladder or character request while waiting
+    clock.advance(48 * 3600)
+    server.requests.clear()
+    switched = r.run_cycle()
+    assert switched.reason == "ok" and "/api/ladders" in server.paths()
+    pg_session.expire_all()
+    assert pg_session.get(League, "Dunes").is_current
+    old = pg_session.get(League, "Covens")
+    assert not old.is_current and old.ended_at is not None  # kept, never wiped
+
+
+def test_changeover_with_equal_start_still_stops(pg_session, store, clock, server, salt) -> None:
+    alerts: list[str] = []
+    server.leagues = _changeover_leagues(clock, 100)
+    server.leagues[2]["startAt"] = server.leagues[1]["startAt"]
+    result = runner(pg_session, store, clock, server, salt, alerts).run_cycle()
+    assert result.stop and any("League pick failed" in a for a in alerts)
+
+
+def test_leagues_read_reuses_the_monitor_cache(
+    pg_session, store, clock, server, salt, tmp_path
+) -> None:
+    r = runner(pg_session, store, clock, server, salt, data_dir=tmp_path)
+    r.run_cycle()
+    clock.advance(48 * 3600)
+    r.run_cycle()
+    r.run_cycle()
+    # first call read the list; the 48 h later one is stale and re-read; the next one is cached
+    assert server.paths().count("/api/leagues") == 2
+
+
+def test_unexpected_ladder_response_bypasses_the_leagues_cache_next_time(
+    pg_session, store, clock, server, salt, tmp_path
+) -> None:
+    server.leagues = standard_leagues("Covens", start_at="2026-09-01T20:00:00Z")
+    r = runner(pg_session, store, clock, server, salt, data_dir=tmp_path)
+    assert r.run_cycle().reason == "ok"  # reads and caches the list
+    server.fail_ladder_with = 500
+    assert r.run_cycle().unexpected  # cached list; the ladder fails
+    server.fail_ladder_with = None
+    server.requests.clear()
+    assert r.run_cycle().reason == "ok"
+    assert server.paths().count("/api/leagues") == 1  # cache bypassed once
+    server.requests.clear()
+    r.run_cycle()
+    assert server.paths().count("/api/leagues") == 0  # cached again

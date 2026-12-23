@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -7,6 +7,7 @@ from sqlalchemy import select
 from backend.common.models import League
 from backend.crawler.errors import UnexpectedResponseError
 from backend.crawler.leagues import (
+    LeagueChangeoverWait,
     LeagueFormatError,
     LeagueNotCrawlableError,
     LeaguePickError,
@@ -252,3 +253,56 @@ def test_deployment_mid_league_crawls_at_once(pg_session, clock) -> None:
     picked = pick_league(parse_leagues(standard_leagues("Covens", start_at="2026-11-01T20:00:00Z")))
     state = sync_leagues(pg_session, picked, now=clock.now, alert=lambda *a, **k: None)
     assert state.is_new and state.can_crawl
+
+
+def _two(old_start="2026-09-01T20:00:00Z", new_start="2026-12-20T20:00:00Z", old_current=False):
+    old_cat = {"id": "Coven", "current": True} if old_current else {"id": "Coven"}
+    return parse_leagues(
+        [
+            league("Standard", category={"id": "Standard"}, start_at=None),
+            league("Covens", start_at=old_start, category=old_cat),
+            league("Dunes", start_at=new_start),
+        ]
+    )
+
+
+NOW_BEFORE = datetime(2026, 12, 21, 12, tzinfo=UTC)
+NOW_AFTER = datetime(2026, 12, 22, 21, tzinfo=UTC)
+
+
+def test_changeover_waits_before_the_new_league_pause_ends() -> None:
+    with pytest.raises(LeagueChangeoverWait):
+        pick_league(_two(), NOW_BEFORE)
+
+
+def test_changeover_picks_the_newer_current_league_after_its_pause() -> None:
+    assert pick_league(_two(), NOW_AFTER).id == "Dunes"
+
+
+def test_event_league_never_takes_over() -> None:
+    # the older league is the one GGG marks current; the newer (event) league lacks the flag
+    from .ggg_shapes import league as mk
+
+    event = parse_leagues(
+        [
+            mk("Covens", start_at="2026-09-01T20:00:00Z"),
+            mk("Trade Event", start_at="2026-12-20T20:00:00Z", category={"id": "Coven"}),
+        ]
+    )
+    with pytest.raises(LeaguePickError):
+        pick_league(event, NOW_AFTER)
+
+
+def test_two_current_leagues_stay_ambiguous() -> None:
+    with pytest.raises(LeaguePickError):
+        pick_league(_two(old_current=True), NOW_AFTER)
+
+
+def test_changeover_with_same_start_or_no_start_still_refuses() -> None:
+    now = datetime(2027, 1, 1, tzinfo=UTC)
+    with pytest.raises(LeaguePickError):
+        pick_league(_two(new_start="2026-09-01T20:00:00Z"), now)
+    with pytest.raises(LeaguePickError):
+        pick_league(_two(new_start=None), now)
+    with pytest.raises(LeaguePickError):
+        pick_league(_two())  # no clock: strict, as before

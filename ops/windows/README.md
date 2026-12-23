@@ -5,7 +5,7 @@ Two Task Scheduler tasks:
 | Task | When | What |
 | --- | --- | --- |
 | ELO crawler | 2 min after you log on | `crawler.cmd` → `python -m backend.crawler.supervise`; runs until stopped |
-| ELO nightly | every day 04:00 UTC (or as soon as possible after, if the PC was off) | `nightly.cmd` → `python -m backend.pipeline --league <league> --date today` |
+| ELO nightly | every day 04:00 UTC (or as soon as possible after, if the PC was off) | `nightly.cmd` → `python -m backend.pipeline --league <league> --date today`, then the update monitor (`python -m backend.crawler.monitor`) and a `pg_dump` backup to `ELO_DATA_DIR\backups` (newest 7 kept) |
 
 Both run only while you are logged on; Windows stores no password.
 

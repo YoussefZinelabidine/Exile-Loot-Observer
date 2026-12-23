@@ -44,6 +44,7 @@ from backend.crawler.http_client import SafeHttpClient
 from backend.crawler.ladder import LadderSnapshot
 from backend.crawler.leagues import AlertFn, _default_alert, require_crawlable
 from backend.crawler.priority import FetchTask, load_candidates, prioritise
+from backend.crawler.sampling import adaptive_enabled, load_sampling_context, prioritise_adaptive
 
 logger = logging.getLogger(__name__)
 
@@ -95,8 +96,12 @@ class CharacterFetcher:
         alert: AlertFn | None = None,
         clock: Clock = system_clock,
         max_consecutive_failures: int = MAX_CONSECUTIVE_FAILURES,
+        adaptive: bool | None = None,
     ) -> None:
         self._client = client
+        # None = follow ELO_ADAPTIVE_SAMPLING (default on) when each fetch starts. Sampling only
+        # reorders the queue; it has no access to the budget, limiter or breaker.
+        self._adaptive = adaptive
         self._session_factory = session_factory
         self._alert = alert or _default_alert
         self._clock = clock
@@ -209,6 +214,27 @@ class CharacterFetcher:
 
     # ---- the loop ------------------------------------------------------------------------
 
+    def _order(self, session: Session, league_id: str, candidates: list, now: datetime) -> list:
+        """The task order: adaptive sampling when on, the plain priority order otherwise (or if
+        reading the sampling data fails: sampling must never stop the crawler)."""
+        default = prioritise(candidates, now)
+        adaptive = adaptive_enabled() if self._adaptive is None else self._adaptive
+        if not adaptive:
+            return default
+        try:
+            ctx = load_sampling_context(session, league_id)
+        except Exception as exc:
+            session.rollback()
+            logger.warning("Adaptive sampling unavailable (%s); default order", type(exc).__name__)
+            return default
+        ordered = prioritise_adaptive(candidates, now, ctx, default)
+        logger.info(
+            "adaptive sampling: %d tasks queued (default order would queue %d)",
+            len(ordered),
+            len(default),
+        )
+        return ordered
+
     def _log_progress(self, outcome: FetchOutcome) -> None:
         """One INFO line with counts only (no ids, names or account data)."""
         logger.info(
@@ -242,9 +268,10 @@ class CharacterFetcher:
         with self._session_factory() as session:
             now = self._clock()
             today = now.date()
+            candidates = load_candidates(session, snapshot)
             tasks = [
                 t
-                for t in prioritise(load_candidates(session, snapshot), now)
+                for t in self._order(session, snapshot.league_id, candidates, now)
                 if not (t.kind == "tree" and self._tree_attempts.get(t.entry.character_id) == today)
             ]
             if not tasks:
