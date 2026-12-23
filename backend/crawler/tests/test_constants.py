@@ -11,6 +11,12 @@ def test_values() -> None:
     assert constants.DEFAULT_RETRY_AFTER_SECONDS == 3600
 
 
+def test_validation_caps_are_hard_coded() -> None:
+    assert constants.VALIDATION_NIGHTLY_SEARCH_MAX == 300
+    assert constants.VALIDATION_NIGHTLY_FETCH_MAX == 1500
+    assert constants.VALIDATION_MIN_GAP_SECONDS == 5.0
+
+
 def test_policy_names() -> None:
     assert constants.POLICY_LADDER_VIEW == "ladder-view"
     assert constants.POLICY_CHARACTER == "backend-character-request-limit"
@@ -22,6 +28,8 @@ def test_measured_limits() -> None:
         "ladder-view": ((5, 5), (10, 10)),
         "backend-character-request-limit": ((15, 60), (90, 1800), (180, 7200)),
         "backend-item-request-limit": ((30, 60), (90, 1800), (180, 7200)),
+        "trade-search-request-limit": ((8, 10), (15, 60), (60, 300)),
+        "trade-fetch-request-limit": ((12, 4), (16, 12)),
     }
 
 

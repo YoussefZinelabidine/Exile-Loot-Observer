@@ -50,6 +50,7 @@ from backend.crawler.errors import CrawlerError, MissingContactInfoError, Unexpe
 from backend.crawler.fetcher import CharacterFetcher, FetchOutcome
 from backend.crawler.guard import (
     SingleInstanceLock,
+    find_refusal,
     start_refused_message,
     stop_marker_reason,
     write_stop_marker,
@@ -317,21 +318,7 @@ def _run(args: argparse.Namespace, settings: Any, app_version: str, holder: dict
                 logger.warning("Close failed (%s)", type(exc).__name__)
 
 
-def _find_refusal(exc: BaseException) -> CrawlerError | None:
-    """The first CrawlerError in the exception's __cause__/__context__ chain (cycle-safe)."""
-    seen: set[int] = set()
-    pending: list[BaseException] = [exc]
-    while pending:
-        current = pending.pop(0)
-        if id(current) in seen:
-            continue
-        seen.add(id(current))
-        if isinstance(current, CrawlerError):
-            return current
-        for link in (current.__cause__, current.__context__):
-            if link is not None:
-                pending.append(link)
-    return None
+_find_refusal = find_refusal  # kept under its old name for the tests
 
 
 def _safe_alert(message: str, level: str = "error") -> None:

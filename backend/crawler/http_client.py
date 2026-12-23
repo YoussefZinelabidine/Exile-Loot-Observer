@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
+from typing import Any
 
 import httpx
 
@@ -159,7 +160,21 @@ class SafeHttpClient:
 
     def get(self, url: str, *, params: Mapping[str, str] | None = None) -> httpx.Response:
         """Send a GET request under the safety checks listed in the class docstring."""
-        endpoint = resolve_endpoint(url)
+        return self._send("GET", url, params=params)
+
+    def post(self, url: str, *, json: Any) -> httpx.Response:
+        """Send a POST request (trade search only) under the same safety checks as `get`."""
+        return self._send("POST", url, json=json)
+
+    def _send(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: Mapping[str, str] | None = None,
+        json: Any = None,
+    ) -> httpx.Response:
+        endpoint = resolve_endpoint(url, method)
         user_agent = build_user_agent(
             self._version, contact_email=self._contact_email, project_url=self._project_url
         )
@@ -180,7 +195,11 @@ class SafeHttpClient:
                     "retention alert",
                 )
             raise
-        response = self._client.get(url, params=params, headers={"User-Agent": user_agent})
+        headers = {"User-Agent": user_agent}
+        if method == "POST":
+            response = self._client.post(url, json=json, headers=headers)
+        else:
+            response = self._client.get(url, params=params, headers=headers)
         at = self._clock()
         self._scan_penalty(response)  # before and independent of the strict header parse
         if response.status_code == 429:

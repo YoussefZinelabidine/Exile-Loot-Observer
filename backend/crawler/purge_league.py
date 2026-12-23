@@ -2,9 +2,9 @@
 
     python -m backend.crawler.purge_league --league <id> --confirm
 
-Deletes that league's characters and their raw gear (the `leagues` row is kept). For the owner
-only: no code path may import or call this module (a test checks that). Without `--confirm` it
-only reports what it would delete.
+Deletes that league's characters, their raw gear and its validation trade listings (the
+`leagues` row is kept). For the owner only: no code path may import or call this module (a
+test checks that). Without `--confirm` it only reports what it would delete.
 """
 
 import argparse
@@ -41,8 +41,17 @@ def purge_league(session: Session, league_id: str) -> tuple[int, int]:
     char_ids = select(Character.id).where(Character.league_id == league_id)
     gear = session.execute(delete(RawGear).where(RawGear.character_id.in_(char_ids))).rowcount
     chars = session.execute(delete(Character).where(Character.league_id == league_id)).rowcount
+    from backend.crawler.trade_store import delete_league_listings
+
+    listings = delete_league_listings(session, league_id)
     session.commit()
-    logger.warning("Purged league %s: %d characters, %d raw gear rows", league_id, chars, gear)
+    logger.warning(
+        "Purged league %s: %d characters, %d raw gear rows, %d trade listings",
+        league_id,
+        chars,
+        gear,
+        listings,
+    )
     return int(chars), int(gear)
 
 

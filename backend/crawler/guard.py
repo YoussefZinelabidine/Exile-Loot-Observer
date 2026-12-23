@@ -12,6 +12,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Final
 
+from backend.crawler.errors import CrawlerError
+
 logger = logging.getLogger(__name__)
 
 STOP_MARKER_NAME: Final[str] = "crawler-stopped.txt"
@@ -62,6 +64,23 @@ class SingleInstanceLock:
             pass
         finally:
             handle.close()
+
+
+def find_refusal(exc: BaseException) -> CrawlerError | None:
+    """The first CrawlerError in the exception's __cause__/__context__ chain (cycle-safe)."""
+    seen: set[int] = set()
+    pending: list[BaseException] = [exc]
+    while pending:
+        current = pending.pop(0)
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if isinstance(current, CrawlerError):
+            return current
+        for link in (current.__cause__, current.__context__):
+            if link is not None:
+                pending.append(link)
+    return None
 
 
 def marker_path(data_dir: Path) -> Path:
