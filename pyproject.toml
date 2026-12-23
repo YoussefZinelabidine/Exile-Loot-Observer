@@ -38,6 +38,10 @@ extend-exclude = ["backend/common/snapshot_models.py"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 
+[tool.ruff.lint.per-file-ignores]
+# One-off fixture generator (orchestrator tool): long literal lines and a late import are kept as written.
+"shared/tools/*.py" = ["E501", "E402", "F841"]
+
 [tool.pytest.ini_options]
 testpaths = ["backend"]
 markers = ["db: needs the PostgreSQL server (uses a throwaway elo_test database)"]
