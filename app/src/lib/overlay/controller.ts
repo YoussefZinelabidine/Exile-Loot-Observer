@@ -2,7 +2,7 @@ import { evaluateItem, UNSUPPORTED_TEXT, type CheckState } from "../check/evalua
 import type { LoadedSnapshot } from "../snapshot/loader";
 import { realClock, type Clock, type HotkeyEvent, type HotkeyKind, type NativeBridge, type Point, type Rect } from "./bridge";
 import { looksLikeItemText } from "./item-text";
-import { BUBBLE_SIZE, distance, PANEL_SIZE, placeNextToCursor, placePanel } from "./layout";
+import { BUBBLE_SIZE, distance, PANEL_SIZE, placeCorner, placeNextToCursor, placePanel } from "./layout";
 
 // The overlay state machine (P3-7 .. P3-15). Time and all operating-system access are injected, so it runs in
 // tests with a fake bridge and a fake clock. The time-critical copy flow is ONE native call (`copyItem`);
@@ -26,6 +26,8 @@ export type OverlayState =
 export interface OverlayOptions {
   bridge: NativeBridge;
   getSnapshot: () => LoadedSnapshot | null;
+  /** Where the panel opens: next to the cursor (default) or in the top right corner of the monitor (setting). */
+  getPanelPlacement?: () => "cursor" | "corner";
   clock?: Clock;
   /**
    * Put the player's own clipboard back after copying (setting, on by default). With this off, an item text that
@@ -197,7 +199,7 @@ export function createOverlayController(opts: OverlayOptions) {
         return;
       }
       if (kind === "panel") {
-        await display({ kind: "panel", check, position: placePanel(cursor, PANEL_SIZE, bounds), bounds });
+        await display({ kind: "panel", check, position: opts.getPanelPlacement?.() === "corner" ? placeCorner(PANEL_SIZE, bounds) : placePanel(cursor, PANEL_SIZE, bounds), bounds });
         return;
       }
       const { text, tone } = bubbleFor(check);
@@ -243,6 +245,22 @@ export function createOverlayController(opts: OverlayOptions) {
     if (!fg) focusLost();
   }
 
+  /**
+   * A short message at the cursor (a failed stash search from a hotkey). Never replaces an open panel or a copy in
+   * progress; returns whether it was shown.
+   */
+  async function notice(text: string): Promise<boolean> {
+    if (state.kind === "panel" || busy) return false;
+    const mine = ++epoch;
+    const [cursor, bounds] = await Promise.all([
+      safe<Point | null>("cursorPosition", () => bridge.cursorPosition(), null),
+      safe<Rect | null>("gameMonitorBounds", () => bridge.gameMonitorBounds(), null),
+    ]);
+    if (mine !== epoch || !cursor || !bounds || (state as { kind: string }).kind === "panel") return false;
+    await display({ kind: "bubble", text, tone: "message", position: placeNextToCursor(cursor, BUBBLE_SIZE, bounds), bounds });
+    return true;
+  }
+
   /** Esc (global while the panel is open, or the window's own key handler). */
   function escape() {
     if (state.kind !== "hidden") hide();
@@ -278,6 +296,7 @@ export function createOverlayController(opts: OverlayOptions) {
       void syncEscape(); // hide() above already asked for it; this covers a call that was in flight
     },
     escape,
+    notice,
     /** Drives a hotkey press directly (tests, or a bridge that reports presses differently). */
     press: (kind: HotkeyKind) => onHotkey({ kind, phase: "pressed" }),
     release: (kind: HotkeyKind) => onHotkey({ kind, phase: "released" }),

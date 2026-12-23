@@ -13,8 +13,8 @@ use crate::snapshot_download::MAX_BYTES;
 
 const MAX_NAME_LEN: usize = 128;
 const RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2",
-    "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
 /// Allowed names: exactly `manifest.json`, or letters, digits, `.`, `_`, `-` ending in `.json.gz`.
@@ -26,6 +26,10 @@ pub fn valid_name(name: &str) -> bool {
     }
     if name.eq_ignore_ascii_case("manifest.json") {
         return name == "manifest.json";
+    }
+    // The manifest is plain JSON; a gzipped one (or any other spelling) is not a cache file.
+    if name.to_ascii_lowercase().starts_with("manifest.json") {
+        return false;
     }
     if !name
         .chars()

@@ -185,3 +185,44 @@ registered in `lib.rs` as before but is not used.
 - The clipboard is owned by the overlay window while ELO writes to it (`SetClipboardData` fails without an owner).
 - An empty previous clipboard is restored as empty (so a copied item does not stay behind).
 - Exclusive-fullscreen games cannot show a topmost window; use windowed fullscreen.
+
+## Debug text on the clipboard
+
+The overlay window may call `copy_debug_info`, which puts up to 256 KB of text on the clipboard (Rust adds the first
+line, `ELO <app version>`). It is the only way the web layer writes to the clipboard, and only on a button click.
+
+## Hotkey registration status (P4-F1, decision P4-2)
+
+Whenever a registration attempt for a hotkey (`quick` = Ctrl+D, `panel` = Ctrl+Shift+D, `escape` = Esc) ends
+differently than the last attempt for that key (the first attempt counts), Rust emits `elo://hotkey-status` to the
+**main** window with `{ key, label, ok }` and keeps the newest result per key. The command `overlay_hotkey_status`
+(main window only) returns that list, so a banner is not missed when the event came before the window listened.
+The main window shows a banner for `ok: false` and Data and settings shows one line per hotkey.
+
+## Stash search: "Apply in game" and Ctrl+1..5 (P4-F3)
+
+- `stash_publish` (main window): the saved searches (name + finished string, at most 5), whether the overlay panel
+  lists them, and whether Ctrl+1..5 are on. Rust keeps them; the overlay window only ever gets names and a `usable`
+  flag (`overlay_stash_list`, event `elo://stash-list`), never the strings.
+- `stash_apply_saved(slot)` (overlay window) and the Ctrl+N hotkeys apply the string of that slot from Rust's own list.
+  Both that and the internal text apply refuse empty, control-character and over-250-character text, work only while the game is the foreground window (checked again before the paste and
+  before Enter), share the item copy's 500 ms throttle and "one game action at a time", and put the player's clipboard
+  back unless the player copied something else meanwhile.
+- Key batches (`keys::plan_stash_keys`): `[Shift up] Ctrl+F`, wait 80 ms, `Ctrl+A Ctrl+V`, wait 80 ms, `Enter`. A Ctrl the
+  player holds (the hotkeys) is never toggled.
+- Ctrl+1..5 are registered only while the game is in front and only when turned on; a key another program holds is
+  reported like Ctrl+D (`elo://hotkey-status`, keys `search1`..`search5`).
+- `stash_copy_text` (main window) puts a finished string on the clipboard.
+
+## Settings, re-binding and stash-apply results (P4-F4)
+
+- `elo-settings.json` in the app data dir (written by Rust only, atomically; an old store `settings.json` is migrated once) holds the quick/panel hotkeys, `restoreClipboard`, `panelPosition`
+  (`cursor`|`corner`), `closeOnMouseLeave` and `firstRunDone`. Rust loads it in `setup`; a damaged file gives defaults.
+- Commands: `settings_get`, `settings_set` (validates: Ctrl or Alt needed, no Ctrl+C/V/F alone, no Alt+F4, quick != panel,
+  no Ctrl+1..5 while the stash hotkeys are on), `overlay_settings` (overlay window). `settings_set` emits `elo://settings`
+  to the overlay and posts `WM_REBIND` (WM_APP+5) when a hotkey changed; the native thread unregisters and re-registers
+  both keys (`HotkeyMachine::rebind`). A failed registration is reported through the usual `elo://hotkey-status`.
+- The copy flow releases a held Alt before sending Ctrl+C. `restoreClipboard=false` leaves the item text on the clipboard.
+- Stash apply (Ctrl+1..5): waits up to 1 s for the player's Ctrl/Alt to come up, then sends its own Ctrl+F, Ctrl+A+Ctrl+V,
+  Enter. A failure is emitted as `elo://stash-apply-result` `{slot, result}` to `overlay` and `main`; the overlay shows
+  "Couldn't apply the search: ...". The wanted Ctrl+1..5 flag is kept in `Shared` and applied when the native thread starts.

@@ -1,14 +1,57 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import CheckResult from "../lib/check/CheckResult.svelte";
-  import type { Rect } from "../lib/overlay/bridge";
+  import type { Point, Rect } from "../lib/overlay/bridge";
+  import { insideRect } from "../lib/overlay/layout";
   import type { OverlayController, OverlayState } from "../lib/overlay/controller";
 
-  let { controller, setPanelRect }: { controller: OverlayController; setPanelRect: (rect: Rect | null, seq: number) => Promise<void> } =
-    $props();
-  let current: OverlayState = $state({ kind: "hidden" });
+  import type { ApplyResult, OverlayStashList } from "../lib/stash-search/actions";
 
-  onMount(() => controller.subscribe((s) => (current = s)));
+  /** The saved stash searches (job P4-F3): the list Rust holds, and the click that applies one. */
+  interface StashSource {
+    get(): Promise<OverlayStashList>;
+    onChange(cb: (l: OverlayStashList) => void): () => void;
+    apply(slot: number): Promise<ApplyResult>;
+  }
+
+  let {
+    controller,
+    setPanelRect,
+    stash,
+    closeOnMouseLeave = () => false,
+    cursorPosition,
+    leavePollMs = 120,
+  }: {
+    controller: OverlayController;
+    setPanelRect: (rect: Rect | null, seq: number) => Promise<void>;
+    stash?: StashSource;
+    /** Setting: close the panel after the mouse was on it and then left it. */
+    closeOnMouseLeave?: () => boolean;
+    cursorPosition?: () => Promise<Point>;
+    leavePollMs?: number;
+  } = $props();
+  let current: OverlayState = $state({ kind: "hidden" });
+  let stashList: OverlayStashList = $state({ show: false, items: [] });
+  let stashNote = $state("");
+
+  onMount(() => {
+    const offs = [controller.subscribe((s) => (current = s))];
+    if (stash) {
+      stash.get().then((l) => (stashList = l)).catch(() => {});
+      offs.push(stash.onChange((l) => (stashList = l)));
+    }
+    return () => offs.forEach((off) => off());
+  });
+
+  async function applySearch(slot: number) {
+    stashNote = "";
+    try {
+      const r = await stash!.apply(slot);
+      stashNote = r.status === "ok" ? "Applied." : r.status === "throttled" ? "Too soon, try again." : r.status === "not_foreground" ? "Path of Exile is not in front." : "Couldn't apply.";
+    } catch {
+      stashNote = "Couldn't apply.";
+    }
+  }
 
   // The panel is the only part of the window that takes mouse input (P3-34, answer 2): after it renders, and
   // whenever it moves or changes size, its rectangle (window CSS pixels) goes to Rust; null while no panel is shown.
@@ -50,6 +93,29 @@
     };
   });
 
+  // "Close when the mouse leaves the panel" (setting, off by default). Only after the mouse has been on the panel,
+  // so a panel that opens next to the cursor does not close at once; a small margin avoids flicker at the edge.
+  $effect(() => {
+    const el = panelEl;
+    const state = current;
+    if (!el || state.kind !== "panel" || !closeOnMouseLeave() || !cursorPosition) return;
+    let entered = false;
+    const timer = setInterval(async () => {
+      let p: Point;
+      try {
+        p = await cursorPosition();
+      } catch {
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      const local = { x: p.x - state.bounds.x, y: p.y - state.bounds.y };
+      const box = { x: r.left, y: r.top, width: r.width, height: r.height };
+      if (insideRect(local, box)) entered = true;
+      else if (entered && !insideRect(local, box, 24)) controller.escape();
+    }, leavePollMs);
+    return () => clearInterval(timer);
+  });
+
   // Positions are in monitor coordinates; the overlay window covers the game monitor.
   const left = (s: Exclude<OverlayState, { kind: "hidden" }>) => s.position.x - s.bounds.x;
   const top = (s: Exclude<OverlayState, { kind: "hidden" }>) => s.position.y - s.bounds.y;
@@ -74,6 +140,15 @@
     bind:this={panelEl}
   >
     <CheckResult check={current.check} />
+    {#if stash && stashList.show && stashList.items.length > 0}
+      <div class="stash" data-testid="overlay-stash">
+        <span class="stash-title">Stash searches</span>
+        {#each stashList.items as it (it.slot)}
+          <button type="button" disabled={!it.usable} onclick={() => void applySearch(it.slot)}>{it.name}</button>
+        {/each}
+        <span class="stash-note" role="status">{stashNote}</span>
+      </div>
+    {/if}
   </div>
 {/if}
 
@@ -92,6 +167,42 @@
     width: 480px;
     max-height: 100vh;
     overflow-y: auto;
+  }
+  .stash {
+    max-width: 460px;
+    margin-top: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .stash-title {
+    font-size: 12px;
+    color: var(--text-muted);
+    flex-basis: 100%;
+  }
+  .stash button {
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  .stash button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .stash-note {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: var(--text-muted);
   }
   .bubble {
     font-family: var(--font-heading);

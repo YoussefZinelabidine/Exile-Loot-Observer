@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 
 use super::item_text::looks_like_item_text;
-use super::keys::{plan_copy_keys, KeyAction};
+use super::keys::{plan_copy_keys_alt, KeyAction};
 
 /// Less than this since the last Ctrl+C was sent: `throttled`.
 pub const THROTTLE_MS: u64 = 500;
@@ -80,6 +80,10 @@ pub trait CopyEnv {
     fn is_game_foreground(&self) -> bool;
     fn shift_down(&self) -> bool;
     fn ctrl_down(&self) -> bool;
+    /// A hotkey with Alt is held (default: no, for environments without Alt hotkeys).
+    fn alt_down(&self) -> bool {
+        false
+    }
     fn send_keys(&self, actions: &[KeyAction]) -> Result<(), String>;
 }
 
@@ -107,7 +111,7 @@ pub struct CopyState {
     inner: Mutex<Inner>,
 }
 
-struct RunningGuard<'a>(&'a AtomicBool);
+pub struct RunningGuard<'a>(&'a AtomicBool);
 impl Drop for RunningGuard<'_> {
     fn drop(&mut self) {
         self.0.store(false, Ordering::SeqCst);
@@ -118,6 +122,28 @@ impl CopyState {
     /// A hotkey press event arrived (Ctrl+D or Ctrl+Shift+D). It allows one copy within `PRESS_VALID_MS`.
     pub fn record_press(&self, now_ms: u64) {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).press = Some((now_ms, false));
+    }
+
+    /// "Apply in game" shares the item copy's throttle and its "one game action at a time" rule: the game
+    /// disconnects players who send too many actions. Returns a guard that holds the slot, or `Err` with the reason.
+    pub fn begin_game_action(&self, now_ms: u64) -> Result<RunningGuard<'_>, &'static str> {
+        if self
+            .running
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return Err("another game action is running");
+        }
+        let guard = RunningGuard(&self.running);
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if inner
+            .last_send_ms
+            .is_some_and(|t| now_ms.saturating_sub(t) < THROTTLE_MS)
+        {
+            return Err("too soon after the last game action");
+        }
+        inner.last_send_ms = Some(now_ms);
+        Ok(guard)
     }
 
     /// Runs the whole flow. Returns only after the late watch (step 10), so a second copy cannot start before.
@@ -191,7 +217,7 @@ impl CopyState {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .last_send_ms = Some(sent_at);
-        let keys = plan_copy_keys(env.shift_down(), env.ctrl_down());
+        let keys = plan_copy_keys_alt(env.shift_down(), env.alt_down(), env.ctrl_down());
         if let Err(e) = env.send_keys(&keys) {
             // Nothing was copied: undo step 4 whatever the `restore` setting says.
             restore_clipboard(env, &previous);
@@ -245,7 +271,7 @@ impl CopyState {
 }
 
 /// Runs `op` up to `CLIPBOARD_TRIES` times, `CLIPBOARD_RETRY_MS` apart, until it succeeds.
-fn retry(env: &dyn CopyEnv, op: impl Fn(&dyn CopyEnv) -> Option<u32>) -> Option<u32> {
+pub(super) fn retry(env: &dyn CopyEnv, op: impl Fn(&dyn CopyEnv) -> Option<u32>) -> Option<u32> {
     for attempt in 0..CLIPBOARD_TRIES {
         if attempt > 0 {
             env.sleep_ms(CLIPBOARD_RETRY_MS);
@@ -257,7 +283,7 @@ fn retry(env: &dyn CopyEnv, op: impl Fn(&dyn CopyEnv) -> Option<u32>) -> Option<
     None
 }
 
-fn read_with_retries(env: &dyn CopyEnv) -> ClipRead {
+pub(super) fn read_with_retries(env: &dyn CopyEnv) -> ClipRead {
     let mut last = ClipRead::Locked;
     for attempt in 0..CLIPBOARD_TRIES {
         if attempt > 0 {

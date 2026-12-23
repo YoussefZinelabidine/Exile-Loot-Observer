@@ -13,6 +13,33 @@
     "allow-snapshot-cache-read",
     "allow-snapshot-cache-write",
     "allow-snapshot-cache-remove",
-    "allow-snapshot-cache-list"
+    "allow-snapshot-cache-list",
+    "allow-overlay-hotkey-status",
+    "allow-verdict-wrong-log",
+    "allow-copy-debug-info",
+    "allow-stash-publish",
+    "allow-stash-copy-text",
+    "allow-settings-get",
+    "allow-settings-set",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://www.pathofexile.com/trade/search/*"
+        },
+        {
+          "url": "https://www.poewiki.net/wiki/*"
+        },
+        {
+          "url": "https://poedb.tw/*"
+        },
+        {
+          "url": "https://poe.re/*"
+        },
+        {
+          "url": "https://poe.ninja/*"
+        }
+      ]
+    }
   ]
 }

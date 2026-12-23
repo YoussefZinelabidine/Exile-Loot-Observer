@@ -1,6 +1,7 @@
 import { parseItem, ParseError, type ParsedItem, type ParsedMod } from "../parser";
 import { scoreItemDetailed, type BuildSummary, type ScoreDetails, type Verdict } from "../scoring";
 import type { Freshness, LoadedSnapshot } from "../snapshot/loader";
+import { buildTradeSearch, poedbUrl, wikiUrl, type TradeMod, type TradeSearch } from "../trade/query";
 
 // What the Check an item screen shows for the pasted text. Pure: no DOM, no I/O.
 // The main panel never names a build (design): build names appear in `why` only.
@@ -22,6 +23,10 @@ export interface ModRow {
   tag: string | null;
   /** Share of the named build's items that carry this stat (0-1), counted mods only. */
   share: number | null;
+  /** Raw numbers from the snapshot for the "Why?" panel (counted mods only, else null). */
+  demand: number | null;
+  /** The cautious lower bound of `demand` that item scoring uses. */
+  demandLow: number | null;
 }
 
 export interface Note {
@@ -66,6 +71,14 @@ export interface ResultView {
   /** Uniques: the price found, or null when the name is not in the price list. */
   price: { chaos: number | null } | null;
   why: WhyView;
+  /** The pasted text, for "Copy debug info" and "Verdict wrong". */
+  itemText: string;
+  /** The snapshot this verdict came from (league, crawl date, patch). */
+  snapshot: Freshness;
+  /** "Open trade search": the URL to open in the player's browser. */
+  trade: TradeSearch;
+  /** Wiki and poedb pages of the base (of the unique's name for uniques). */
+  links: { label: string; url: string }[];
 }
 
 export type ErrorCode = "unidentified" | "unsupported_language" | "not_an_item";
@@ -108,7 +121,7 @@ export function evaluateItem(text: string, snapshot: LoadedSnapshot | null): Che
   }
   const details = scoreItemDetailed(parsed, snapshot.patch, snapshot.daily);
   if (details.verdict.reasons.includes("unsupported_item")) return { kind: "unsupported", title: unsupportedTitle(text) };
-  return { kind: "result", view: buildView(parsed, details, snapshot) };
+  return { kind: "result", view: buildView(parsed, details, snapshot, text) };
 }
 
 /** Heading of the NOT SCORED panel: the pasted item's name, else its Item Class text, else "Item". */
@@ -128,7 +141,7 @@ function openSlotRows(item: ParsedItem): ModRow[] {
   const rows: ModRow[] = [];
   const add = (n: number, label: string) => {
     for (let i = 0; i < n; i++) {
-      rows.push({ text: label, counted: false, reason: null, open: true, rollTier: null, demandTier: null, tag: null, share: null });
+      rows.push({ text: label, counted: false, reason: null, open: true, rollTier: null, demandTier: null, tag: null, share: null, demand: null, demandLow: null });
     }
   };
   add(item.open_prefixes ?? 0, "Open prefix");
@@ -150,6 +163,7 @@ function buildView(
   parsed: { item: ParsedItem; mods: ParsedMod[]; mod_lines: string[]; unrecognised: string[] },
   details: ScoreDetails,
   snapshot: LoadedSnapshot,
+  itemText: string,
 ): ResultView {
   const { item } = parsed;
   const { verdict, builds } = details;
@@ -171,6 +185,8 @@ function buildView(
       demandTier: demand?.demand_tier ?? null,
       tag: m.source === "explicit" ? null : m.source === "corruption_implicit" ? "corruption" : m.source,
       share: demand ? demand.share : null,
+      demand: demand ? demand.demand : null,
+      demandLow: demand ? demand.demand_low : null,
     };
   });
   const rows = item.corrupted ? [...mods, ...openSlotRows(item)] : mods;
@@ -185,7 +201,8 @@ function buildView(
   if (reasons.has("cap_not_validated")) {
     notes.push({
       kind: "not_validated",
-      text: `The data hasn't been validated yet${reasons.has("keep_fit") ? " · verdict capped" : ""}`,
+      // validated data that still caps the verdict: this item class has no validated thresholds yet
+      text: `${snapshot.daily.validated ? "Not validated for this item class yet" : "The data hasn't been validated yet"}${reasons.has("keep_fit") ? " · verdict capped" : ""}`,
     });
   }
   if (reasons.has("corrupted_open_slots_ignored")) notes.push({ kind: "corrupted", text: corruptedNote(item) });
@@ -203,10 +220,36 @@ function buildView(
     ...builds
       .filter((b) => b.id !== verdict.best_buyer && b.fit > 0)
       .sort((a, b) => b.fit - a.fit)
-      .slice(0, 5)
+      .slice(0, 3)
       .map((b) => ({ id: b.id, label: b.label, fit: b.fit, accounts: b.accounts, best: false })),
   ];
   const itemName = item.name ?? item.base;
+
+  const tradeMods: TradeMod[] = parsed.mods.flatMap((m, i) => {
+    const row = mods[i];
+    if (!row.counted || (m.source !== "explicit" && m.source !== "fractured")) return [];
+    // Only the stats of this mod that the build wants.
+    const wanted = m.stat_ids.filter((id) => verdict.counted_stat_ids.includes(id));
+    const whole = wanted.length === m.stat_ids.length;
+    return [
+      {
+        source: m.source,
+        stat_ids: whole ? m.stat_ids : wanted,
+        values: whole ? m.values : [],
+        text: parsed.mod_lines[i],
+      },
+    ];
+  });
+  const trade = buildTradeSearch(
+    { item, mods: tradeMods, pinBase: reasons.has("boost_base_value") },
+    snapshot.patch,
+    snapshot.freshness.league,
+  );
+  const pageName = item.rarity === "Unique" && item.name ? item.name : item.base;
+  const links = [
+    { label: "Wiki", url: wikiUrl(pageName) },
+    { label: "poedb", url: poedbUrl(pageName) },
+  ];
 
   return {
     item,
@@ -230,6 +273,10 @@ function buildView(
       builds: whyBuilds,
       freshness: freshnessLine(snapshot.freshness),
     },
+    itemText,
+    snapshot: snapshot.freshness,
+    trade,
+    links,
   };
 }
 
@@ -281,4 +328,32 @@ export function freshnessLine(f: Freshness): string {
   const age = f.age_days === 0 ? "today" : f.age_days === 1 ? "1 day ago" : `${f.age_days} days ago`;
   const chars = typeof f.characters_used === "number" ? ` · ${f.characters_used.toLocaleString("en-US")} characters` : "";
   return `${f.league} · ladder data from ${age} (${f.crawl_date})${chars} · game patch ${f.game_patch}${f.source === "cache" ? " · saved copy" : ""}`;
+}
+
+/** The text "Copy debug info" puts on the clipboard (last item text, app version, snapshot date, verdict). */
+export function debugInfoText(view: ResultView, appVersion: string): string {
+  const f = view.snapshot;
+  return [
+    `App version: ${appVersion}`,
+    `Snapshot: ${f.league}, ladder data ${f.crawl_date}, game patch ${f.game_patch}, published ${f.published_at}`,
+    `Verdict: ${view.word} (best build: ${view.verdict.best_buyer ?? "none"}, fit ${view.verdict.fit ?? "n/a"}, reasons: ${view.verdict.reasons.join(", ") || "none"})`,
+    "",
+    "Item text:",
+    view.itemText.trim(),
+  ].join("\n");
+}
+
+/** One entry of the local "Verdict wrong" log (a JSON object; Rust adds the time). */
+export function verdictWrongEntry(view: ResultView, appVersion: string): Record<string, unknown> {
+  const f = view.snapshot;
+  return {
+    app_version: appVersion,
+    item_text: view.itemText,
+    verdict: view.verdict.result,
+    best_buyer: view.verdict.best_buyer,
+    fit: view.verdict.fit,
+    reasons: view.verdict.reasons,
+    counted_stat_ids: view.verdict.counted_stat_ids,
+    snapshot: { league: f.league, crawl_date: f.crawl_date, game_patch: f.game_patch, published_at: f.published_at },
+  };
 }

@@ -7,6 +7,7 @@
   ],
   "permissions": [
     "core:event:allow-listen",
+    "core:app:allow-version",
     "core:event:allow-unlisten",
     "allow-overlay-copy-item",
     "allow-overlay-is-game-foreground",
@@ -17,6 +18,25 @@
     "allow-overlay-hide",
     "allow-overlay-set-panel-rect",
     "allow-snapshot-cache-read",
-    "allow-snapshot-cache-list"
+    "allow-snapshot-cache-list",
+    "allow-verdict-wrong-log",
+    "allow-copy-debug-info",
+    "allow-overlay-stash-list",
+    "allow-stash-apply-saved",
+    "allow-overlay-settings",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://www.pathofexile.com/trade/search/*"
+        },
+        {
+          "url": "https://www.poewiki.net/wiki/*"
+        },
+        {
+          "url": "https://poedb.tw/*"
+        }
+      ]
+    }
   ]
 }

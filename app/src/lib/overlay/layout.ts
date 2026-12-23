@@ -35,4 +35,14 @@ export function placePanel(cursor: Point, size: Size, bounds: Rect, gap = 24): P
   return clampInto({ x, y: cursor.y - size.height / 2 }, size, bounds);
 }
 
+/** A fixed place for the panel: the top right corner of the game's monitor. */
+export function placeCorner(size: Size, bounds: Rect, margin = 24): Point {
+  return clampInto({ x: bounds.x + bounds.width - size.width - margin, y: bounds.y + margin }, size, bounds);
+}
+
+/** True when the point is inside the rectangle grown by `margin` on every side. */
+export function insideRect(p: Point, r: Rect, margin = 0): boolean {
+  return p.x >= r.x - margin && p.x <= r.x + r.width + margin && p.y >= r.y - margin && p.y <= r.y + r.height + margin;
+}
+
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);

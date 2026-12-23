@@ -16,6 +16,16 @@ const COMMANDS: &[&str] = &[
     "overlay_show",
     "overlay_hide",
     "overlay_set_panel_rect",
+    "overlay_hotkey_status",
+    "verdict_wrong_log",
+    "copy_debug_info",
+    "settings_get",
+    "settings_set",
+    "overlay_settings",
+    "stash_publish",
+    "overlay_stash_list",
+    "stash_apply_saved",
+    "stash_copy_text",
 ];
 
 fn main() {

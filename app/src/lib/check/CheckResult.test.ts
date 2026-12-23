@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CheckActions } from "./actions";
 import CheckItem from "../../screens/CheckItem.svelte";
 import { setSnapshot, snapshotSource } from "../snapshot/source";
 import type { LoadedSnapshot } from "../snapshot/loader";
@@ -127,6 +128,16 @@ describe("verdict states", () => {
     show(game("001-ring-keep-life-attack"), snapshotOf(patch, d));
     expect(word()).toBe("PRICE CHECK");
     expect(screen.getByText(/hasn't been validated yet/)).toBeTruthy();
+  });
+
+  it("validated data but no validated thresholds for this class: says so per class", () => {
+    const d = clone(daily);
+    d.validated = true;
+    d.params.thresholds.default.keep_fit = null as never;
+    show(game("001-ring-keep-life-attack"), snapshotOf(patch, d));
+    expect(word()).toBe("PRICE CHECK");
+    expect(screen.getByText(/Not validated for this item class yet/)).toBeTruthy();
+    expect(screen.queryByText(/hasn't been validated yet/)).toBeNull();
   });
 });
 
@@ -278,6 +289,86 @@ describe("Why? panel", () => {
     show(game("004-boots-no-buyer"));
     await fireEvent.click(screen.getByRole("button", { name: "Why?" }));
     expect(screen.getByTestId("why").textContent).toContain("No build is named.");
+  });
+});
+
+function fakeActions() {
+  const calls = { open: [] as string[], wrong: [] as Record<string, unknown>[], debug: [] as string[] };
+  const actions: CheckActions = {
+    openUrl: async (u) => void calls.open.push(u),
+    logVerdictWrong: async (e) => void calls.wrong.push(e),
+    copyDebugInfo: async (t) => void calls.debug.push(t),
+    appVersion: async () => "9.9.9",
+  };
+  return { actions, calls };
+}
+
+describe("Why? panel: raw numbers, links, feedback buttons, trade search", () => {
+  it("shows share, demand and the cautious demand per counted mod", async () => {
+    show(game("001-ring-keep-life-attack"));
+    await fireEvent.click(screen.getByRole("button", { name: "Why?" }));
+    const numbers = screen.getAllByTestId("mod-numbers");
+    expect(numbers.length).toBeGreaterThan(0);
+    for (const n of numbers) expect(n.textContent).toMatch(/On \d+% of this build's items · demand \d\.\d{3} \(cautious \d\.\d{3}\)/);
+  });
+
+  it("lists at most three other builds", async () => {
+    show(game("001-ring-keep-life-attack"));
+    await fireEvent.click(screen.getByRole("button", { name: "Why?" }));
+    const view = (evaluateItem(game("001-ring-keep-life-attack"), snapshot) as { view: { why: { builds: unknown[] } } }).view;
+    expect(view.why.builds.length).toBeLessThanOrEqual(4); // best + 3
+  });
+
+  it("Open trade search is always visible and opens the prepared URL through the opener", async () => {
+    const { actions, calls } = fakeActions();
+    render(CheckResult, { check: evaluateItem(game("001-ring-keep-life-attack"), snapshot), actions });
+    await fireEvent.click(screen.getByTestId("open-trade"));
+    expect(calls.open).toHaveLength(1);
+    expect(calls.open[0]).toContain("https://www.pathofexile.com/trade/search/Covens?q=");
+    expect(calls.open[0]).toContain(encodeURIComponent("accessory.ring"));
+    await vi.waitFor(() => expect(screen.getByTestId("feedback").textContent).toContain("Trade search opened"));
+  });
+
+  it("Open trade search is also there for NO BUYER, and a failure is shown", async () => {
+    const actions: CheckActions = { ...fakeActions().actions, openUrl: async () => Promise.reject(new Error("blocked")) };
+    render(CheckResult, { check: evaluateItem(game("004-boots-no-buyer"), snapshot), actions });
+    await fireEvent.click(screen.getByTestId("open-trade"));
+    await vi.waitFor(() => expect(screen.getByTestId("feedback").textContent).toContain("didn't work"));
+  });
+
+  it("wiki and poedb links open the base's pages", async () => {
+    const { actions, calls } = fakeActions();
+    render(CheckResult, { check: evaluateItem(game("001-ring-keep-life-attack"), snapshot), actions });
+    await fireEvent.click(screen.getByRole("button", { name: "Why?" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Wiki" }));
+    await fireEvent.click(screen.getByRole("button", { name: "poedb" }));
+    expect(calls.open[0]).toMatch(/^https:\/\/www\.poewiki\.net\/wiki\/[A-Za-z_%0-9']+$/);
+    expect(calls.open[1]).toMatch(/^https:\/\/poedb\.tw\/us\//);
+  });
+
+  it("Verdict wrong logs the item, the verdict and the snapshot", async () => {
+    const { actions, calls } = fakeActions();
+    render(CheckResult, { check: evaluateItem(game("001-ring-keep-life-attack"), snapshot), actions });
+    await fireEvent.click(screen.getByRole("button", { name: "Why?" }));
+    await fireEvent.click(screen.getByTestId("verdict-wrong"));
+    await vi.waitFor(() => expect(calls.wrong).toHaveLength(1));
+    const e = calls.wrong[0];
+    expect(e.verdict).toBe("KEEP");
+    expect(e.app_version).toBe("9.9.9");
+    expect(e.item_text).toBe(game("001-ring-keep-life-attack"));
+    expect(e.snapshot).toMatchObject({ league: "Covens", crawl_date: daily.crawl_date });
+  });
+
+  it("Copy debug info hands Rust the item text, app version and snapshot date", async () => {
+    const { actions, calls } = fakeActions();
+    render(CheckResult, { check: evaluateItem(game("001-ring-keep-life-attack"), snapshot), actions });
+    await fireEvent.click(screen.getByRole("button", { name: "Why?" }));
+    await fireEvent.click(screen.getByTestId("copy-debug"));
+    await vi.waitFor(() => expect(calls.debug).toHaveLength(1));
+    expect(calls.debug[0]).toContain("App version: 9.9.9");
+    expect(calls.debug[0]).toContain(`ladder data ${daily.crawl_date}`);
+    expect(calls.debug[0]).toContain("Verdict: KEEP");
+    expect(calls.debug[0]).toContain(game("001-ring-keep-life-attack").trim());
   });
 });
 

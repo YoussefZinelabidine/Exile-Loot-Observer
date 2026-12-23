@@ -24,6 +24,13 @@ export function publishResult(r: RefreshResult, now: () => Date = () => new Date
   snapshotStatus.set({ status: r.status, message: r.message, checkedAt: now().toISOString() });
 }
 
+let updates: { runNow: () => Promise<void> } | null = null;
+
+/** "Check now" (Data and settings): runs the update check at once. Does nothing before the service started. */
+export async function checkSnapshotNow(): Promise<void> {
+  await updates?.runNow();
+}
+
 /**
  * App start-up: create the loader (Rust download + cache folder), check now and every 3 hours, and feed
  * the result into `snapshotSource`. Without a configured data source (or outside the Tauri app) the status
@@ -49,5 +56,7 @@ export async function startSnapshotService(): Promise<{ stop: () => void }> {
     setSnapshot(saved);
     void notifySnapshotUpdated();
   }
-  return startSnapshotUpdates({ refresh: loader.refresh, onResult: (r) => publishResult(r) });
+  const service = startSnapshotUpdates({ refresh: loader.refresh, onResult: (r) => publishResult(r) });
+  updates = service;
+  return service;
 }

@@ -3,6 +3,11 @@
   import StashSearch from "./screens/StashSearch.svelte";
   import CheckItem from "./screens/CheckItem.svelte";
   import DataSettings from "./screens/DataSettings.svelte";
+  import { bannerText, hotkeyStatus } from "./lib/hotkeys/status";
+  import { snapshotSource } from "./lib/snapshot/source";
+  import { dataStatus } from "./lib/farm/status";
+  import FirstRun from "./screens/FirstRun.svelte";
+  import { settingsLoaded, settingsStore, updateSettings } from "./lib/settings";
 
   const screens = [
     { id: "farm", label: "What to farm", component: WhatToFarm },
@@ -15,8 +20,27 @@
 
   let current: ScreenId = $state("farm");
   const Current = $derived(screens.find((s) => s.id === current)!.component);
+  let now = $state(new Date());
+  $effect(() => {
+    const t = setInterval(() => (now = new Date()), 60_000);
+    return () => clearInterval(t);
+  });
+  const status = $derived(dataStatus($snapshotSource, now));
+  const banner = $derived(bannerText($hotkeyStatus));
+  // The first-run screen is shown once: after the settings were read and the flag is not set.
+  const firstRun = $derived($settingsLoaded && !$settingsStore.firstRunDone);
+  const finishFirstRun = async () => {
+    await updateSettings({ firstRunDone: true });
+    // Even if saving failed the player has seen it: do not show it again until the next start.
+    settingsStore.update((s) => ({ ...s, firstRunDone: true }));
+  };
 </script>
 
+{#if !$settingsLoaded}
+  <!-- the settings come from Rust a moment after start: show nothing until then, so the first-run screen cannot flash -->
+{:else if firstRun}
+  <FirstRun done={finishFirstRun} />
+{:else}
 <div class="shell">
   <nav class="menu" aria-label="Main menu">
     <div class="brand">ELO</div>
@@ -30,11 +54,22 @@
         {s.label}
       </button>
     {/each}
+    <div class="status" data-testid="sidebar-status" data-tone={status.tone}>
+      {#if status.text}{status.text}{:else}No data loaded{/if}
+      {#if status.sub}<br />{status.sub}{/if}
+    </div>
   </nav>
   <main class="content">
+    {#if banner}
+      <div class="banner" role="alert" data-testid="hotkey-banner">
+        <span>{banner}</span>
+        <button type="button" onclick={() => (current = "settings")}>Data and settings</button>
+      </div>
+    {/if}
     <Current />
   </main>
 </div>
+{/if}
 
 <style>
   .shell {
@@ -74,6 +109,41 @@
     background: var(--surface-input);
     border-color: var(--border-strong);
     color: var(--text);
+  }
+  .status {
+    margin-top: auto;
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+  .status[data-tone="amber"] {
+    color: var(--price-check);
+  }
+  .status[data-tone="red"] {
+    color: var(--danger);
+  }
+  .banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--price-check-border);
+    border-radius: var(--radius-control);
+  }
+  .banner button {
+    flex-shrink: 0;
+    font: inherit;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    padding: 6px 12px;
+    cursor: pointer;
   }
   .content {
     flex: 1;

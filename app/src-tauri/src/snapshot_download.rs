@@ -10,11 +10,15 @@ use std::time::Duration;
 use reqwest::Url;
 use tauri::ipc::Response;
 
-/// Base URL of the data source, fixed at build time with the ELO_SNAPSHOT_BASE_URL environment variable.
-/// Empty (the default) means no data source: the loader stays disabled.
+/// Where the snapshot files live when `ELO_SNAPSHOT_BASE_URL` is not set at build time (decision P4-3).
+pub const DEFAULT_BASE_URL: &str =
+    "https://github.com/YoussefZinelabidine/elo-data/releases/download/snapshot";
+
+/// Base URL of the data source: the ELO_SNAPSHOT_BASE_URL environment variable at build time, else the default.
+/// Setting it to an empty string at build time disables the data source (the loader stays off).
 const BASE_URL: &str = match option_env!("ELO_SNAPSHOT_BASE_URL") {
     Some(v) => v,
-    None => "",
+    None => DEFAULT_BASE_URL,
 };
 
 pub const MAX_BYTES: usize = 20 * 1024 * 1024;
@@ -27,7 +31,8 @@ fn valid_segment(s: &str) -> bool {
     !s.is_empty()
         && s != "."
         && s != ".."
-        && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
 }
 
 /// Accepts `url` only if it is https, has no credentials, query or fragment, has the same host and port as
@@ -36,7 +41,8 @@ fn check_url(url: &str, base: &str) -> Result<Url, String> {
     if base.is_empty() {
         return Err("server: no snapshot data source is configured".into());
     }
-    let base = Url::parse(base).map_err(|_| "server: the configured data source is not a valid URL".to_string())?;
+    let base = Url::parse(base)
+        .map_err(|_| "server: the configured data source is not a valid URL".to_string())?;
     if base.scheme() != "https" {
         return Err("server: the configured data source is not https".into());
     }
@@ -86,7 +92,11 @@ pub async fn download_snapshot_file(url: String) -> Result<Response, String> {
         .build()
         .map_err(|e| format!("network: {e}"))?;
 
-    let mut resp = client.get(url).send().await.map_err(|e| format!("network: {e}"))?;
+    let mut resp = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("network: {e}"))?;
     if !resp.status().is_success() {
         return Err(format!("server: HTTP {}", resp.status().as_u16()));
     }
@@ -110,6 +120,13 @@ mod tests {
     const BASE: &str = "https://github.com/owner/elo-data/releases/download/snapshot";
 
     #[test]
+    fn the_default_base_is_an_https_release_url_that_check_url_accepts() {
+        assert!(super::DEFAULT_BASE_URL.starts_with("https://github.com/"));
+        let file = format!("{}/manifest.json", super::DEFAULT_BASE_URL);
+        assert!(check_url(&file, super::DEFAULT_BASE_URL).is_ok());
+    }
+
+    #[test]
     fn accepts_one_file_under_the_base() {
         assert!(check_url(&format!("{BASE}/manifest.json"), BASE).is_ok());
         assert!(check_url(&format!("{BASE}/patch-3.30.0.4.3.json.gz"), BASE).is_ok());
@@ -117,16 +134,32 @@ mod tests {
 
     #[test]
     fn rejects_everything_else() {
-        assert!(check_url("https://github.com/owner/elo-data/releases/download/snapshot", BASE).is_err());
+        assert!(check_url(
+            "https://github.com/owner/elo-data/releases/download/snapshot",
+            BASE
+        )
+        .is_err());
         assert!(check_url(&format!("{BASE}/"), BASE).is_err());
         assert!(check_url(&format!("{BASE}/sub/a.gz"), BASE).is_err()); // two segments
         assert!(check_url(&format!("{BASE}/../other/x.gz"), BASE).is_err());
         assert!(check_url(&format!("{BASE}/%2e%2e/other/x.gz"), BASE).is_err());
         assert!(check_url(&format!("{BASE}/a%20b.gz"), BASE).is_err()); // not in the segment alphabet
-        assert!(check_url("http://github.com/owner/elo-data/releases/download/snapshot/a.gz", BASE).is_err());
-        assert!(check_url("https://evil.test/owner/elo-data/releases/download/snapshot/a.gz", BASE).is_err());
+        assert!(check_url(
+            "http://github.com/owner/elo-data/releases/download/snapshot/a.gz",
+            BASE
+        )
+        .is_err());
+        assert!(check_url(
+            "https://evil.test/owner/elo-data/releases/download/snapshot/a.gz",
+            BASE
+        )
+        .is_err());
         assert!(check_url(&format!("{BASE}/a.gz?x=1"), BASE).is_err());
-        assert!(check_url("https://user:pw@github.com/owner/elo-data/releases/download/snapshot/a.gz", BASE).is_err());
+        assert!(check_url(
+            "https://user:pw@github.com/owner/elo-data/releases/download/snapshot/a.gz",
+            BASE
+        )
+        .is_err());
         assert!(check_url(&format!("{BASE}x/a.gz"), BASE).is_err());
         assert!(check_url("https://github.com/anything", "").is_err());
         assert!(check_url("https://github.com/anything", "http://github.com/anything").is_err());

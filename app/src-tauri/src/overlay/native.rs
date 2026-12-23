@@ -11,8 +11,8 @@ use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
-    VK_ESCAPE,
+    RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
+    MOD_SHIFT, VK_ESCAPE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetForegroundWindow, GetMessageW, KillTimer, PeekMessageW,
@@ -20,7 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WINEVENT_OUTOFCONTEXT, WM_APP, WM_HOTKEY, WM_TIMER,
 };
 
-use super::hotkeys::{Hotkey, HotkeyEvent, HotkeyHost, HotkeyMachine};
+use super::hotkeys::{Hotkey, HotkeyEvent, HotkeyHost, HotkeyMachine, HotkeyStatus, Kind};
 use super::{foreground, keys, monotonic_ms, window, Shared};
 
 /// A foreground change that the hook callback could not handle on the spot (the context was busy). Handled by
@@ -28,13 +28,15 @@ use super::{foreground, keys, monotonic_ms, window, Shared};
 pub const WM_FOREGROUND_CHANGED: u32 = WM_APP + 3;
 /// `overlay_set_escape_active`: wParam 1 = register Esc, 0 = unregister.
 pub const WM_ESCAPE_ACTIVE: u32 = WM_APP + 1;
+/// `settings_set`: the quick check or panel hotkey changed, register the new keys.
+pub const WM_REBIND: u32 = WM_APP + 5;
+/// `stash_publish`: wParam 1 = Ctrl+1..5 on, 0 = off.
+pub const WM_SEARCH_HOTKEYS: u32 = WM_APP + 4;
 /// The panel rectangle changed: start or stop the cursor watch.
 pub const WM_PANEL_CHANGED: u32 = WM_APP + 2;
 
 const RELEASE_TICK_MS: u32 = 15;
 const PANEL_TICK_MS: u32 = 30;
-/// The virtual-key code of the letter D.
-const VK_D_CODE: u32 = 0x44;
 
 /// `overlay_set_escape_active` from a command: asks the native thread and waits (briefly) for its answer, so the
 /// web layer hears if Esc could not be registered.
@@ -119,9 +121,35 @@ impl Win32Host {
 impl HotkeyHost for Win32Host {
     fn register(&mut self, key: Hotkey) -> bool {
         let (mods, vk): (HOT_KEY_MODIFIERS, u32) = match key {
-            Hotkey::Quick => (MOD_CONTROL | MOD_NOREPEAT, VK_D_CODE),
-            Hotkey::Panel => (MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_D_CODE),
+            Hotkey::Quick | Hotkey::Panel => {
+                let s = self
+                    .shared
+                    .settings
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                let b = if key == Hotkey::Quick {
+                    &s.quick
+                } else {
+                    &s.panel
+                };
+                let mut mods = MOD_NOREPEAT;
+                if b.ctrl {
+                    mods |= MOD_CONTROL;
+                }
+                if b.alt {
+                    mods |= MOD_ALT;
+                }
+                if b.shift {
+                    mods |= MOD_SHIFT;
+                }
+                (mods, b.vk().unwrap_or(0))
+            }
             Hotkey::Escape => (MOD_NOREPEAT, VK_ESCAPE.0 as u32),
+            // Ctrl+1 .. Ctrl+5: the virtual-key codes of the digits are 0x31 .. 0x35.
+            k => (
+                MOD_CONTROL | MOD_NOREPEAT,
+                0x30 + k.search_slot().unwrap_or(0) as u32,
+            ),
         };
         // SAFETY: registers a thread hotkey for the calling (native) thread.
         match unsafe { RegisterHotKey(None, key.id(), mods, vk) } {
@@ -138,8 +166,38 @@ impl HotkeyHost for Win32Host {
         let _ = unsafe { UnregisterHotKey(None, key.id()) };
     }
 
-    fn main_key_down(&mut self) -> bool {
-        keys::d_down()
+    fn main_key_down(&mut self, kind: Kind) -> bool {
+        let vk = {
+            let s = self
+                .shared
+                .settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            match kind {
+                Kind::Quick => s.quick.vk(),
+                Kind::Panel => s.panel.vk(),
+            }
+        };
+        vk.is_some_and(keys::key_down)
+    }
+
+    fn label(&self, key: Hotkey) -> String {
+        let s = self
+            .shared
+            .settings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        match key {
+            Hotkey::Quick => s.quick.label(),
+            Hotkey::Panel => s.panel.label(),
+            other => other.label().to_string(),
+        }
+    }
+
+    fn forget_status(&mut self, key: Hotkey) {
+        if let Ok(mut all) = self.shared.hotkey_status.lock() {
+            all.retain(|s| s.key != key.name());
+        }
     }
 
     fn emit_hotkey(&mut self, event: HotkeyEvent) {
@@ -150,8 +208,35 @@ impl HotkeyHost for Win32Host {
         self.emit("elo://escape", ());
     }
 
+    fn emit_search(&mut self, slot: u8) {
+        // The flow sleeps between its key batches: never on the thread that runs the message loop.
+        let (app, shared) = (self.app.clone(), self.shared.clone());
+        std::thread::spawn(move || {
+            let result = super::apply_saved_blocking(&app, &shared, slot);
+            if super::stash::should_report(&result) {
+                eprintln!("overlay: stash search {slot}: {result:?}");
+                // The player pressed a key and nothing happened: the overlay shows why (and the main window knows).
+                let payload = serde_json::json!({ "slot": slot, "result": result });
+                for window in ["overlay", "main"] {
+                    let _ = app.emit_to(window, "elo://stash-apply-result", payload.clone());
+                }
+            }
+        });
+    }
+
     fn emit_foreground(&mut self, is_game: bool) {
         self.emit("elo://foreground", is_game);
+    }
+
+    fn emit_status(&mut self, status: HotkeyStatus) {
+        if let Ok(mut all) = self.shared.hotkey_status.lock() {
+            all.retain(|s| s.key != status.key);
+            all.push(status.clone());
+        }
+        // The main window shows the banner; it may not exist yet, so it also asks (`overlay_hotkey_status`).
+        if let Err(e) = self.app.emit_to("main", "elo://hotkey-status", status) {
+            eprintln!("overlay: emit elo://hotkey-status failed: {e}");
+        }
     }
 
     fn note_press(&mut self) {
@@ -316,6 +401,11 @@ fn run(app: AppHandle, shared: Arc<Shared>) {
     shared
         .thread_id
         .store(unsafe { GetCurrentThreadId() }, Ordering::SeqCst);
+    // The player's Ctrl+1..5 setting may have been published before this thread was ready: apply it now.
+    with_ctx(|c| {
+        c.machine
+            .set_search_hotkeys(shared.search_hotkeys.load(Ordering::SeqCst))
+    });
     with_ctx(|c| c.on_foreground_event()); // the state right now
 
     loop {
@@ -365,6 +455,12 @@ fn run(app: AppHandle, shared: Arc<Shared>) {
                         }
                     }
                 });
+            }
+            WM_REBIND => {
+                with_ctx(|c| c.machine.rebind());
+            }
+            WM_SEARCH_HOTKEYS => {
+                with_ctx(|c| c.machine.set_search_hotkeys(msg.wParam.0 != 0));
             }
             WM_FOREGROUND_CHANGED => {
                 with_ctx(|c| c.on_foreground_event());

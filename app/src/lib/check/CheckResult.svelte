@@ -1,8 +1,28 @@
 <script lang="ts">
-  import { UNSUPPORTED_TEXT, type CheckState, type ModRow } from "./evaluate";
+  import { debugInfoText, UNSUPPORTED_TEXT, verdictWrongEntry, type CheckState, type ModRow, type ResultView } from "./evaluate";
+  import { tauriActions, type CheckActions } from "./actions";
 
-  let { check }: { check: CheckState } = $props();
+  let { check, actions = tauriActions }: { check: CheckState; actions?: CheckActions } = $props();
   let showWhy = $state(false);
+  // What the last button press did, announced politely (the panel never takes focus from the game).
+  let feedback = $state("");
+
+  async function run(what: string, work: () => Promise<void>) {
+    try {
+      await work();
+      feedback = what;
+    } catch (e) {
+      console.error("check action failed", e);
+      feedback = "That didn't work. Try again.";
+    }
+  }
+  const openTrade = (v: ResultView) => run("Trade search opened in your browser.", () => actions.openUrl(v.trade.url));
+  const openLink = (url: string) => run("Opened in your browser.", () => actions.openUrl(url));
+  const verdictWrong = (v: ResultView) =>
+    run("Logged. Thanks.", async () => actions.logVerdictWrong(verdictWrongEntry(v, await actions.appVersion())));
+  const copyDebug = (v: ResultView) =>
+    run("Debug info copied.", async () => actions.copyDebugInfo(debugInfoText(v, await actions.appVersion())));
+  const num = (x: number | null) => (x === null ? "–" : x.toFixed(3));
 
   const pct = (x: number) => `${Math.round(x * 100)}%`;
 </script>
@@ -95,6 +115,16 @@
         </div>
       {/if}
 
+      <button
+        type="button"
+        class="trade"
+        data-testid="open-trade"
+        title={v.trade.summary}
+        onclick={() => void openTrade(v)}
+      >
+        Open trade search
+      </button>
+
       {#if v.word !== "NOT SCORED"}
         <button
           type="button"
@@ -128,7 +158,11 @@
                     <span>{m.text}</span>
                     <span>{m.rollTier ?? ""} · <strong class="demand">{m.demandTier ?? "–"}</strong></span>
                   </div>
-                  {#if m.share !== null}<span class="share">On {pct(m.share)} of this build's items</span>{/if}
+                  {#if m.share !== null}
+                    <span class="share" data-testid="mod-numbers">
+                      On {pct(m.share)} of this build's items · demand {num(m.demand)} (cautious {num(m.demandLow)})
+                    </span>
+                  {/if}
                 </div>
               {/each}
             {/if}
@@ -155,9 +189,20 @@
             {/if}
 
             <p class="fresh" data-testid="freshness">{v.why.freshness}</p>
+
+            <div class="links">
+              {#each v.links as l (l.label)}
+                <button type="button" class="link" onclick={() => void openLink(l.url)}>{l.label}</button>
+              {/each}
+            </div>
+            <div class="actions">
+              <button type="button" data-testid="verdict-wrong" onclick={() => void verdictWrong(v)}>Verdict wrong</button>
+              <button type="button" data-testid="copy-debug" onclick={() => void copyDebug(v)}>Copy debug info</button>
+            </div>
           </div>
         {/if}
       </div>
+      <p class="feedback" data-testid="feedback" role="status">{feedback}</p>
     </section>
   {/if}
 </div>
@@ -335,6 +380,35 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-control);
     cursor: pointer;
+  }
+  .trade,
+  .links button,
+  .actions button {
+    min-height: 36px;
+    font: inherit;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .trade {
+    min-height: 44px;
+    font-weight: 600;
+    border-color: var(--accent);
+  }
+  .links,
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .feedback {
+    margin: 0;
+    min-height: 1em;
+    font-size: 12px;
+    color: var(--text-muted);
   }
   .why {
     display: flex;
