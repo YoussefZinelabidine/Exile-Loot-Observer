@@ -258,6 +258,46 @@ def test_summary_keeps_only_the_ten_most_frequent_lines(caplog):
     assert text.count("x '") == 10 and "2x 'Line 0'" in text and "'Line 14'" not in text
 
 
+def test_unscored_class_and_flag_lines_are_counted_apart(caplog):
+    data = copy.deepcopy(PATCH_DATA)
+    data["item_classes"]["Ring"]["scored"] = False  # stands in for the cluster jewel class
+    unscored = Normaliser(PatchIndex.from_patch(Patch.model_validate(data)))
+    summary = UnrecognisedSummary()
+    # not scored: every unrecognised line of the item, whatever it says
+    summary.add(unscored.character_item(ring(explicitMods=["Adds 8 Passive Skills", "Weird 1"])))
+    assert (summary.not_scored, summary.not_a_mod, summary.unrecognised) == (2, 0, 0)
+    assert not summary.texts and summary.lines_checked == 2
+
+
+def test_not_a_mod_lines_are_counted_apart(normaliser, caplog):
+    summary = UnrecognisedSummary()
+    item = ring(
+        explicitMods=[LIFE, "Implicit Modifiers Cannot Be Changed", "Unknown A 1"],
+    )
+    result = normaliser.character_item(item)
+    assert result.unrecognised == ["Implicit Modifiers Cannot Be Changed", "Unknown A 1"]
+    assert result.unrecognised_kinds == ["not a mod", ""]  # the verdict still lists both lines
+    summary.add(result)
+    assert (summary.not_scored, summary.not_a_mod, summary.unrecognised) == (0, 1, 1)
+    assert dict(summary.texts) == {"Unknown A 1": 1} and summary.lines_checked == 3
+    with caplog.at_level(logging.INFO, logger="test.summary"):
+        summary.log(logging.getLogger("test.summary"), "aggregation")
+    text = caplog.records[0].getMessage()
+    assert "0 not scored, 1 not a mod" in text and "1 unrecognised" in text
+    assert "Implicit Modifiers" not in text
+
+
+def test_a_run_with_only_skipped_lines_is_not_a_warning(normaliser, caplog):
+    summary = UnrecognisedSummary()
+    summary.add(
+        normaliser.character_item(ring(explicitMods=[LIFE, "Implicit Modifiers Cannot Be Changed"]))
+    )
+    with caplog.at_level(logging.INFO, logger="test.summary"):
+        summary.log(logging.getLogger("test.summary"), "aggregation")
+    assert [r.levelno for r in caplog.records] == [logging.INFO]
+    assert "0 not scored, 1 not a mod" in caplog.records[0].getMessage()
+
+
 def test_summary_without_problems_is_info(caplog):
     with caplog.at_level(logging.INFO, logger="test.summary"):
         UnrecognisedSummary().log(logging.getLogger("test.summary"), "classifier")

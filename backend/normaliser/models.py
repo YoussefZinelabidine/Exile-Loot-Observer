@@ -40,6 +40,9 @@ class NormalisedItem:
     # ``unrecognised``) and how many mod lines were checked, for the run summaries (P3-29).
     unrecognised_reasons: list[str] = field(default_factory=list)
     lines_checked: int = 0
+    # Internal (P4-B3), parallel to ``unrecognised``: "" for a real gap, "not scored" when the
+    # item's class is not scored (cluster jewels), "not a mod" for a line that is a flag, not a mod.
+    unrecognised_kinds: list[str] = field(default_factory=list)
 
     def to_expected(self) -> dict[str, Any]:
         """``item``, ``mods`` and ``unrecognised`` as in a golden ``expected.json``."""

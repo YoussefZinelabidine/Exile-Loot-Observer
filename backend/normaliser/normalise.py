@@ -201,6 +201,14 @@ def _apply_hint(
     return options
 
 
+# Lines that are a flag on the item, not a mod: never a gap in the stat texts (P4-B3).
+_NOT_A_MOD = re.compile(r"^implicit modifiers cannot be changed\.?$", re.IGNORECASE)
+
+
+def _is_not_a_mod(text: str) -> bool:
+    return bool(_NOT_A_MOD.match(text.strip()))
+
+
 class Normaliser:
     """Normalises items against one patch file (as a ``PatchIndex``)."""
 
@@ -358,7 +366,16 @@ class Normaliser:
             else:
                 item_out["open_prefixes"] = max(0, max_p - slots["prefix"])
                 item_out["open_suffixes"] = max(0, max_s - slots["suffix"])
-        return NormalisedItem(item_out, mods, list(unrecognised), unrecognised.reasons, checked)
+        scored = not (class_info and class_info.get("scored") is False)
+        kinds = [
+            ""
+            if scored and not _is_not_a_mod(text)
+            else ("not scored" if not scored else "not a mod")
+            for text in unrecognised
+        ]
+        return NormalisedItem(
+            item_out, mods, list(unrecognised), unrecognised.reasons, checked, kinds
+        )
 
     @staticmethod
     def _line_problem(key: str, line: _Line) -> str | None:
