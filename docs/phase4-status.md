@@ -27,8 +27,10 @@ Decisions: `docs/decisions.md` P4-0 … P4-8, P5-1, P5-2. Validation method: `do
 
 - Database: 15,026 characters from 14,673 accounts (Covens). Migrations at 0007.
 - Static data: RePoE and poe.re 3.30.0.9.2 activated (were 3.30.0.4.3); skill tree 550fb34ae7fc.
-- Pipeline (19:30): aggregation run 3, published `daily-2026-12-23-779c7c5f.json.gz` (patch built from 3.30.0.4.3;
-  the next run uses 3.30.0.9.2). Backup written.
+- Natural roll rates for 3.30.0.9.2 simulated (run 2, 52 min). Pipeline (22:23): published
+  `daily-2026-12-23-af1daea3.json.gz` with `patch-3.30.0.9.2-b5b88eb7.json.gz`. Mod lines: 427,280 checked, 162,528 not
+  scored (cluster jewels), 2,274 not a mod, 28,778 unrecognised (was 77,037 on the older data and code). Backup written.
+  The nightly now simulates rates itself when a newly activated patch has none (task limit 4 h).
 - Task Scheduler: "ELO nightly" (05:00) and "ELO validate" (01:10, smoke-sized) registered and enabled. "ELO crawler"
   registered but **disabled** at the owner's request: enable and start it again with
   `Enable-ScheduledTask -TaskName "ELO crawler"; Start-ScheduledTask -TaskName "ELO crawler"`.
