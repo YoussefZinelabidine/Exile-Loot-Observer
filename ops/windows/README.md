@@ -1,13 +1,14 @@
 # Running ELO unattended on Windows (P3-R4)
 
-Two Task Scheduler tasks:
+Three Task Scheduler tasks:
 
 | Task | When | What |
 | --- | --- | --- |
 | ELO crawler | 2 min after you log on | `crawler.cmd` → `python -m backend.crawler.supervise`; runs until stopped |
-| ELO nightly | every day 04:00 UTC (or as soon as possible after, if the PC was off) | `nightly.cmd` → `python -m backend.pipeline --league <league> --date today`, then the update monitor (`python -m backend.crawler.monitor`) and a `pg_dump` backup to `ELO_DATA_DIR\backups` (newest 7 kept) |
+| ELO nightly | every day 04:00 UTC (or as soon as possible after, if the PC was off) | `nightly.cmd` → `python -m backend.pipeline --league <league> --date today`, then the update monitor (`python -m backend.crawler.monitor`) and a `pg_dump` backup to `ELO_DATA_DIR\backups` (newest 7 kept). The validation evaluation (`python -m backend.validation`) runs first, so the daily file carries the newest thresholds |
+| ELO validate | every day 01:10 local (the program only works 01:00–06:00 local) | `validate.cmd` → `python -m backend.crawler.validate --league <league>`: overnight trade-site listings for the Phase 5 evaluation, through the shared limiter, hard nightly caps |
 
-Both run only while you are logged on; Windows stores no password.
+All three run only while you are logged on; Windows stores no password.
 
 ## One-time setup
 
@@ -20,7 +21,7 @@ Both run only while you are logged on; Windows stores no password.
 
 ```powershell
 $repo = [Security.SecurityElement]::Escape((Resolve-Path .).Path); $user = [Security.SecurityElement]::Escape("$env:USERDOMAIN\$env:USERNAME")
-foreach ($t in @(@{n="ELO crawler"; f="crawler.xml"}, @{n="ELO nightly"; f="nightly.xml"})) { $xml = (Get-Content "ops\windows\$($t.f)" -Raw).Replace("__REPO__", $repo).Replace("__USER__", $user); Register-ScheduledTask -TaskName $t.n -Xml $xml | Out-Null; "registered $($t.n)" }
+foreach ($t in @(@{n="ELO crawler"; f="crawler.xml"}, @{n="ELO nightly"; f="nightly.xml"}, @{n="ELO validate"; f="validate.xml"})) { $xml = (Get-Content "ops\windows\$($t.f)" -Raw).Replace("__REPO__", $repo).Replace("__USER__", $user); Register-ScheduledTask -TaskName $t.n -Xml $xml | Out-Null; "registered $($t.n)" }
 ```
 
 ## Everyday commands

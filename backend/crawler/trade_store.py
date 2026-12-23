@@ -35,6 +35,14 @@ trade_listings = sa.Table(
     sa.Column("last_checked", sa.DateTime(timezone=True), nullable=False),
     sa.Column("account_hash", sa.Text),
     sa.Column("item", sa.LargeBinary, nullable=False),
+    # sampling context, set when first stored from a bucket search and never overwritten
+    sa.Column("bucket_min", sa.Double),
+    sa.Column("bucket_max", sa.Double),
+    sa.Column("bucket_total", sa.Integer),
+    sa.Column("bucket_sampled", sa.Integer),
+    # asking price at the first sighting, never overwritten
+    sa.Column("first_price_amount", sa.Double),
+    sa.Column("first_price_currency", sa.Text),
 )
 
 validation_nights = sa.Table(
@@ -83,9 +91,14 @@ def save_listing(
     bucket: str,
     now: datetime,
     salt: str,
+    bucket_min: float | None = None,
+    bucket_max: float | None = None,
+    bucket_total: int | None = None,
+    bucket_sampled: int | None = None,
 ) -> bool:
     """Insert, or update an existing listing as seen again. Returns True when it was new.
-    `seen_count` grows at most once per calendar day (UTC)."""
+    `seen_count` grows at most once per calendar day (UTC). The `bucket_*` values and the first
+    price are written only on insert; later sightings update the current price only."""
     account_hash = (
         hash_account_name(ACCOUNT_HASH_PREFIX + listing.account_name, salt)
         if listing.account_name
@@ -114,6 +127,12 @@ def save_listing(
                 last_checked=now,
                 account_hash=account_hash,
                 item=listing.item_gz,
+                bucket_min=bucket_min,
+                bucket_max=bucket_max,
+                bucket_total=bucket_total,
+                bucket_sampled=bucket_sampled,
+                first_price_amount=listing.price_amount,
+                first_price_currency=listing.price_currency,
             )
         )
         return True

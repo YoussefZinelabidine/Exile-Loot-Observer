@@ -206,6 +206,7 @@ class TradeApi:
         self._sleep = sleep
         self._min_gap = min_gap
         self._last: dict[str, datetime] = {}
+        self.last_total = 0  # `total` of the latest search (the bucket's full size)
 
     def _before(self, kind: str, used: int, cap: int) -> None:
         if not self._in_window():
@@ -253,6 +254,10 @@ class TradeApi:
             or not all(isinstance(i, str) for i in result)
         ):
             raise TradeFailure("search response has an unexpected shape")
+        total = body.get("total")
+        self.last_total = (
+            total if isinstance(total, int) and not isinstance(total, bool) else len(result)
+        )
         return query_id, result
 
     def fetch(self, ids: list[str], query_id: str | None = None) -> list[Any]:

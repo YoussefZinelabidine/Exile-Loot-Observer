@@ -722,3 +722,63 @@ def test_main_wrapped_refusal_also_writes_the_marker(tmp_path, monkeypatch) -> N
     monkeypatch.setattr(ValidationRunner, "run", boom)
     assert validate.main(["--league", "Covens"], local_clock=night) == 1
     assert "RateLimitedError" in (tmp_path / "crawler-stopped.txt").read_text(encoding="utf-8")
+
+
+# ---- sampling context and first price (migration 0007) ---------------------------------------
+
+
+@pytest.mark.db
+def test_bucket_fields_and_first_price_are_set_on_first_sight(db, store, clock, server) -> None:
+    runner(db, store, clock, server, NightClock(clock), per_bucket=4).run()
+    rows = {r.bucket: r for r in db.execute(sa.select(trade_store.trade_listings)).all()}
+    assert set(rows) == {"1-5", "5-20", "20-100", "100-500", "500+"}
+    low = next(r for r in rows.values() if r.bucket == "5-20")
+    assert (low.bucket_min, low.bucket_max) == (5, 20)
+    assert low.bucket_total == 999 and low.bucket_sampled == 4  # the fake search says total 999
+    top = rows["500+"]
+    assert top.bucket_min == 500 and top.bucket_max is None
+    assert low.first_price_amount == 5 and low.first_price_currency == "chaos"
+
+
+@pytest.mark.db
+def test_first_price_and_bucket_survive_a_price_change_and_a_recheck(
+    db, store, clock, server
+) -> None:
+    local = NightClock(clock)
+    runner(
+        db, store, clock, server, local, per_bucket=1, categories=[("Ring", "accessory.ring")]
+    ).run()
+    row = db.execute(sa.select(trade_store.trade_listings).limit(1)).one()
+    before = (row.bucket, row.bucket_min, row.bucket_max, row.bucket_total, row.bucket_sampled)
+
+    class Repriced(TradeServer):
+        def entry(self, i):
+            e = super().entry(i)
+            e["listing"]["price"] = {"type": "~price", "amount": 50, "currency": "divine"}
+            return e
+
+    repriced = Repriced()
+    repriced.clock = clock
+    clock.advance(86400)
+    again = runner(
+        db,
+        store,
+        clock,
+        repriced,
+        NightClock(clock, datetime(2026, 12, 25, 2, 0, tzinfo=UTC)),
+        per_bucket=1,
+        categories=[],
+    )
+    again.run()  # no searches: only the re-check pass touches the stored listing
+    after = db.execute(
+        sa.select(trade_store.trade_listings).where(trade_store.trade_listings.c.id == row.id)
+    ).one()
+    assert (after.price_amount, after.price_currency) == (50, "divine")  # current price follows
+    assert (after.first_price_amount, after.first_price_currency) == (5, "chaos")
+    assert (
+        after.bucket,
+        after.bucket_min,
+        after.bucket_max,
+        after.bucket_total,
+        after.bucket_sampled,
+    ) == before

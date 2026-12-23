@@ -211,12 +211,29 @@ describe("rules outside the golden set", () => {
     const u = golden("007-unique-ring-not-scored");
     const d = clone(daily);
     d.special_prices = [
-      { kind: "unique", name: u.item.name, base: "Other Base", variant: null, links: null, chaos: 9 },
-      { kind: "unique", name: u.item.name, base: u.item.base, variant: null, links: null, chaos: 4 },
+      { kind: "unique", name: u.item.name!, base: "Other Base", variant: null, links: null, chaos: 9 },
+      { kind: "unique", name: u.item.name!, base: u.item.base, variant: null, links: null, chaos: 4 },
     ];
     expect(scoreItem(u, patch, d).special_price_chaos).toBe(4);
     u.item.base = "Unlisted Base"; // no entry for this base: fall back to the name only
     expect(scoreItem(u, patch, d).special_price_chaos).toBe(9);
+  });
+
+  it("a validated class can KEEP while other classes stay capped (validation output shape)", () => {
+    const d = clone(daily);
+    const base = d.params.thresholds.default;
+    d.validated = true;
+    d.params.thresholds = {
+      default: Object.fromEntries(Object.keys(base).map((k) => [k, null])) as unknown as typeof base,
+      by_item_class: { Ring: { ...base } },
+    };
+    const ring = scoreItem(golden("001-ring-keep-life-attack"), patch, d);
+    expect(ring.result).toBe("KEEP");
+    expect(ring.reasons).not.toContain("cap_not_validated");
+    const body = scoreItem(golden("005-body-corrupted-partial"), patch, d);
+    expect(body.result).toBe("PRICE_CHECK");
+    expect(body.reasons).toContain("cap_not_validated");
+    expect(body.fit).toBeCloseTo(0.3297, 4);
   });
 
   it("tier gate comes from the daily file", () => {

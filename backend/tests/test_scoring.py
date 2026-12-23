@@ -275,6 +275,27 @@ def test_unique_entry_for_the_items_base_wins():
     assert score_item(u, PATCH, d)["special_price_chaos"] == 9
 
 
+def _validated_ring_only():
+    """What the validation job writes: null default thresholds, one validated class."""
+    d = clone(DAILY)
+    default = d["params"]["thresholds"]["default"]
+    d["validated"] = True
+    d["params"]["thresholds"] = {
+        "default": dict.fromkeys(default),
+        "by_item_class": {"Ring": dict(default)},
+    }
+    return d
+
+
+def test_a_validated_class_can_keep_while_other_classes_stay_capped():
+    d = _validated_ring_only()
+    ring = score_item(golden("001-ring-keep-life-attack"), PATCH, d)
+    assert ring["result"] == "KEEP" and "cap_not_validated" not in ring["reasons"]
+    body = score_item(golden("005-body-corrupted-partial"), PATCH, d)  # fit 0.3297, no thresholds
+    assert body["result"] == "PRICE_CHECK" and "cap_not_validated" in body["reasons"]
+    assert body["fit"] == 0.3297
+
+
 def test_tier_gate_comes_from_the_daily_file():
     # T5 of 8 resistance fails at 0.4 but passes when the gate is wide open.
     d = clone(DAILY)

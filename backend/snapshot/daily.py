@@ -8,9 +8,11 @@ Rules (P2-38, P2-39, P3-6, decision P2-35):
 - A node's mods are every mod with non-zero demand, sorted by demand (ties by stat id), with the
   core flag, ``share`` = the smoothed share ``p_obs``, ``demand_low``, ``effective_obs`` and the
   provisional demand tier.
-- Thresholds are all null and ``validated`` is false until validation (Phase 5): the app caps every
-  verdict at PRICE CHECK. ``base_values``, ``special_prices`` and ``currency`` come from the
-  poe.ninja economy data (P4-B1) and are empty / absent when there is none.
+- Thresholds are all null and ``validated`` is false until a validation run (P5-B1) passed some
+  item classes: those carry their own thresholds (``by_item_class``) and ``validated`` is true;
+  every other class keeps null thresholds, so the app caps its verdicts at PRICE CHECK.
+  ``base_values``, ``special_prices`` and ``currency`` come from the poe.ninja economy data
+  (P4-B1) and are empty / absent when there is none.
 - Numbers are rounded to keep the file small: shares and demands to 6 decimals, effective sizes to
   2 (the app only compares fits against thresholds, far coarser than that).
 """
@@ -110,6 +112,7 @@ def build_daily_document(
     patch_game_patch: str,
     built_at: datetime | None = None,
     economy: EconomyData | None = None,
+    validation: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if run.status != "complete":
         raise BuildError(f"aggregation run is {run.status!r}, not complete")
@@ -223,4 +226,9 @@ def build_daily_document(
         "special_prices": [],
     }
     document.update(economy_sections(economy))  # P4-B1: poe.ninja prices, when there are any
+    if validation:  # P5-B1: only classes that passed validation carry thresholds
+        document["validated"] = True
+        document["params"]["thresholds"]["by_item_class"] = {
+            item_class: dict(thresholds) for item_class, thresholds in sorted(validation.items())
+        }
     return document

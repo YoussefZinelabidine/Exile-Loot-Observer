@@ -22,6 +22,7 @@ from backend.economy.store import load_economy
 from backend.snapshot.daily import BUDGET_BYTES, build_daily_document, load_run
 from backend.snapshot.errors import BuildError
 from backend.snapshot.files import BuiltFile, build_file
+from backend.validation.store import newest_run
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,14 @@ def build_daily_from_run(
             economy = load_economy(session, run.league_id, run.run_date)
     except SQLAlchemyError:  # prices are optional (e.g. migration 0004 not applied)
         logger.warning("could not read the economy data; building without prices", exc_info=True)
-    document = build_daily_document(run, game_patch, built_at, economy)
+    validation = None
+    try:
+        with session.begin_nested():
+            stored = newest_run(session, run.league_id, game_patch)
+        validation = stored.thresholds if stored else None
+    except SQLAlchemyError:  # no validation yet (e.g. migration 0006 not applied)
+        logger.warning("could not read the validation run; thresholds stay null", exc_info=True)
+    document = build_daily_document(run, game_patch, built_at, economy, validation)
     return build_file(f"daily-{document['crawl_date']}", document, Daily, "daily file")
 
 

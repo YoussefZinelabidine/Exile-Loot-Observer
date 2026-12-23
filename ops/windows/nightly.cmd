@@ -22,6 +22,10 @@ rem Pipeline logs older than 30 days are deleted (same rule as the crawler logs)
 forfiles /p "%DATA_DIR%\logs" /m pipeline-*.log /d -30 /c "cmd /c del @path" >nul 2>&1
 
 echo ===== %STARTED% nightly start (%ELO_LEAGUE%) >> "%LOG%"
+rem Validation evaluation (P5-B1) first, so the daily file built next carries the newest thresholds.
+rem "Not enough data" exits 0 and stores nothing; a failure never blocks the pipeline.
+".venv\Scripts\python.exe" -m backend.validation --league "%ELO_LEAGUE%" >> "%LOG%" 2>&1
+echo ----- validation exit %ERRORLEVEL% >> "%LOG%"
 ".venv\Scripts\python.exe" -m backend.pipeline --league "%ELO_LEAGUE%" --date today >> "%LOG%" 2>&1
 set "RC=%ERRORLEVEL%"
 

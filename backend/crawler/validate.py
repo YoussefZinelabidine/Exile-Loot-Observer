@@ -259,6 +259,7 @@ class ValidationRunner:
         label: str,
     ) -> None:
         query_id, ids = api.search(self._league, build_search_query(category, low, high))
+        total = api.last_total
         chosen = spread_evenly(ids, self._per_bucket)
         for start in range(0, len(chosen), MAX_FETCH_IDS):
             batch = chosen[start : start + MAX_FETCH_IDS]
@@ -275,6 +276,10 @@ class ValidationRunner:
                     bucket=label,
                     now=now,
                     salt=self._salt,
+                    bucket_min=low,
+                    bucket_max=high,
+                    bucket_total=total,
+                    bucket_sampled=len(chosen),
                 )
                 if is_new:
                     outcome.new_listings += 1
