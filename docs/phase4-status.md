@@ -39,10 +39,9 @@ Decisions: `docs/decisions.md` P4-0 … P4-8, P5-1, P5-2. Validation method: `do
 
 ## Owner steps still open
 
-1. **First release:** add the key file `%USERPROFILE%\.elo-keys\elo-updater.key` (its contents) as the GitHub Actions
-   secret `TAURI_SIGNING_PRIVATE_KEY` and an empty `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, push `develop` to `main`, tag
-   `v0.1.0`, review the draft release, publish (`docs/release.md`). Back up the key file somewhere safe: losing it
-   means installed apps can never update.
+1. **First release: done** (2026-12-23). v0.1.0 published from `main` with the signed installer (4.4 MB), its
+   `.sig` and `latest.json`. Keep `%USERPROFILE%\.elo-keys\elo-updater.key` backed up: without it installed apps can
+   never update. The updater gets its first real test with v0.1.1.
 2. **In-game checks:** stash search apply (Ctrl+A, Ctrl+V), Ctrl+1–5, hotkey rebinding, panel position, update card
    (after a second release).
 3. **Validation caps:** after the first night's log confirms the trade policies, clear `ELO_VALIDATE_LIMITS` in
