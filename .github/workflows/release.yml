@@ -1,0 +1,73 @@
+name: release
+
+# Runs when a tag such as v0.1.0 is pushed. Produces a DRAFT GitHub Release with the NSIS installer,
+# its updater signature and latest.json. The owner reviews and publishes the draft.
+#
+# The updater config (public key, endpoint, createUpdaterArtifacts, NSIS per-user) lives in
+# app/src-tauri/tauri.conf.json. The private key is the TAURI_SIGNING_PRIVATE_KEY secret (empty password).
+# See docs/release.md.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # create the draft release; nothing else
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: App versions match the tag
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          $conf = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $pkg = (Get-Content app/package.json -Raw | ConvertFrom-Json).version
+          $cargo = [regex]::Match((Get-Content app/src-tauri/Cargo.toml -Raw), '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
+          Write-Host "tag $v, tauri.conf $conf, package.json $pkg, Cargo.toml $cargo"
+          if ($conf -ne $v -or $pkg -ne $v -or $cargo -ne $v) { Write-Error "Version mismatch: bump all three to $v"; exit 1 }
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - name: Install frontend dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+      - uses: tauri-apps/tauri-action@v0
+        id: tauri
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: "ELO ${{ github.ref_name }}"
+          releaseDraft: true
+          prerelease: false
+          # Uploads the installer, its .sig and latest.json (the updater manifest) to the draft release.
+          includeUpdaterJson: true
+          # The bundle targets (nsis only) come from tauri.conf.json.
+          args: ""
+      - name: Installer size check (max 30 MB)
+        shell: pwsh
+        run: |
+          $max = 30MB
+          $files = Get-ChildItem -Path app/src-tauri/target -Recurse -Filter *-setup.exe -ErrorAction SilentlyContinue
+          if (-not $files) { Write-Error "No NSIS installer found"; exit 1 }
+          foreach ($f in $files) {
+            Write-Host ("{0}: {1:N1} MB" -f $f.Name, ($f.Length / 1MB))
+            if ($f.Length -gt $max) { Write-Error "$($f.Name) is larger than 30 MB"; exit 1 }
+          }

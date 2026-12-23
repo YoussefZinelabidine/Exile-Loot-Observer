@@ -1,0 +1,426 @@
+{
+  "body": {
+    "alternate_ascendancy": 6,
+    "ascendancy": 1,
+    "character": 4,
+    "hashes": [
+      238,
+      1325,
+      1461,
+      3314,
+      3319,
+      4269,
+      4707,
+      5237,
+      5408,
+      5629,
+      6363,
+      6580,
+      7488,
+      8001,
+      8544,
+      9206,
+      9469,
+      10143,
+      10829,
+      10843,
+      11497,
+      11651,
+      12412,
+      14292,
+      15021,
+      15437,
+      15614,
+      16079,
+      16167,
+      16213,
+      16306,
+      16544,
+      17934,
+      18103,
+      18302,
+      18770,
+      19050,
+      19069,
+      19858,
+      20807,
+      20954,
+      21324,
+      22266,
+      22893,
+      23066,
+      23471,
+      23951,
+      24083,
+      24472,
+      25260,
+      25411,
+      25933,
+      26528,
+      27656,
+      27788,
+      29359,
+      29454,
+      29937,
+      29993,
+      30679,
+      30745,
+      30969,
+      31039,
+      31471,
+      32477,
+      32555,
+      32657,
+      32681,
+      34009,
+      34483,
+      34678,
+      35851,
+      36221,
+      36225,
+      36281,
+      36287,
+      38180,
+      38947,
+      38995,
+      39725,
+      40132,
+      42178,
+      42293,
+      42443,
+      43413,
+      44207,
+      45329,
+      45696,
+      46277,
+      46882,
+      47484,
+      48438,
+      48614,
+      48660,
+      48807,
+      49343,
+      49568,
+      49806,
+      49900,
+      50679,
+      50845,
+      53042,
+      54127,
+      55348,
+      55880,
+      56116,
+      56295,
+      56589,
+      56807,
+      57449,
+      58271,
+      58854,
+      58921,
+      59220,
+      60592,
+      60735,
+      61834,
+      62744,
+      62817,
+      63251,
+      63649,
+      63727,
+      64878,
+      65502
+    ],
+    "hashes_ex": [
+      40,
+      42,
+      46,
+      48,
+      50,
+      53
+    ],
+    "items": [
+      {
+        "baseType": "Crimson Jewel",
+        "corrupted": true,
+        "descrText": "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.",
+        "explicitMods": [
+          {
+            "description": "+10 to Strength and Intelligence"
+          },
+          {
+            "description": "4% increased Attack Speed"
+          },
+          {
+            "description": "+18% to Critical Strike Multiplier with One Handed Melee Weapons"
+          },
+          {
+            "description": "5% increased maximum Life"
+          }
+        ],
+        "frameType": 2,
+        "frameTypeId": "Rare",
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL2Jhc2ljc3RyIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/8129ab1f4d/basicstr.png",
+        "id": "05e349dcdab013d63b5fe423bd71b28427267d1ee471ec40811da89d5696f1e9",
+        "identified": true,
+        "ilvl": 66,
+        "implicitMods": [
+          {
+            "description": "You cannot be Maimed"
+          }
+        ],
+        "inventoryId": "PassiveJewels",
+        "league": "Covens",
+        "name": "Brood Essence",
+        "rarity": "Rare",
+        "typeLine": "Crimson Jewel",
+        "verified": false,
+        "w": 1,
+        "x": 29,
+        "y": 0
+      },
+      {
+        "baseType": "Small Cluster Jewel",
+        "corrupted": true,
+        "descrText": "Place into an allocated Small, Medium or Large Jewel Socket on the Passive Skill Tree. Added passives do not interact with jewel radiuses. Right click to remove from the Socket.",
+        "explicitMods": [
+          {
+            "description": "Adds [affliction_keystone_secrets_of_suffering|Secrets of Suffering]"
+          }
+        ],
+        "flavourText": [
+          "Pain is a fine motivator,\r",
+          "But if you seek the truth,\r",
+          "Fear of pain unknown has no parallel."
+        ],
+        "frameType": 3,
+        "frameTypeId": "Unique",
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL1NlY3JldHNPZkFnb255SmV3ZWwiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/fbc829657e/SecretsOfAgonyJewel.png",
+        "id": "82bf3bc0037a6ebb0ebb610a27efd95fd528775511de6fe027c749f76c3c8357",
+        "identified": true,
+        "ilvl": 85,
+        "implicitMods": [
+          {
+            "description": "You cannot be Maimed"
+          }
+        ],
+        "inventoryId": "PassiveJewels",
+        "league": "Covens",
+        "name": "The Interrogation",
+        "rarity": "Unique",
+        "requirements": [
+          {
+            "displayMode": 0,
+            "name": "Level",
+            "type": 62,
+            "values": [
+              [
+                "32",
+                0
+              ]
+            ]
+          }
+        ],
+        "typeLine": "Small Cluster Jewel",
+        "verified": false,
+        "w": 1,
+        "x": 27,
+        "y": 0
+      },
+      {
+        "baseType": "Large Cluster Jewel",
+        "descrText": "Place into an allocated Large Jewel Socket on the Passive Skill Tree. Added passives do not interact with jewel radiuses. Right click to remove from the Socket.",
+        "enchantMods": [
+          "Adds 8 Passive Skills",
+          "2 Added Passive Skills are Jewel Sockets",
+          "Added Small Passive Skills grant: 12% increased Attack Damage while holding a Shield"
+        ],
+        "explicitMods": [
+          {
+            "description": "Added Small Passive Skills also grant: +2 to Intelligence"
+          },
+          {
+            "description": "1 Added Passive Skill is [affliction_notable_feed_the_fury|Feed the Fury]"
+          },
+          {
+            "description": "1 Added Passive Skill is [affliction_notable_martial_prowess|Martial Prowess]"
+          },
+          {
+            "description": "1 Added Passive Skill is [affliction_notable_precise_retaliation|Precise Retaliation]"
+          }
+        ],
+        "frameType": 2,
+        "frameTypeId": "Rare",
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL05ld0dlbUJhc2UzIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/db35e60885/NewGemBase3.png",
+        "id": "4d36e8cd9479681fd9ee6aa2cb55a5c3b98e4aed8afb4859dc2948c141ca7356",
+        "identified": true,
+        "ilvl": 79,
+        "inventoryId": "PassiveJewels",
+        "league": "Covens",
+        "name": "Dragon Splinter",
+        "rarity": "Rare",
+        "requirements": [
+          {
+            "displayMode": 0,
+            "name": "Level",
+            "type": 62,
+            "values": [
+              [
+                "40",
+                0
+              ]
+            ]
+          }
+        ],
+        "typeLine": "Large Cluster Jewel",
+        "verified": false,
+        "w": 1,
+        "x": 12,
+        "y": 0
+      },
+      {
+        "baseType": "Viridian Jewel",
+        "corrupted": true,
+        "descrText": "Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.",
+        "explicitMods": [
+          {
+            "description": "+2% Chance to Block Attack Damage while holding a Shield"
+          },
+          {
+            "description": "+15% to Melee Critical Strike Multiplier"
+          },
+          {
+            "description": "6% increased maximum Life"
+          },
+          {
+            "description": "29% reduced Effect of Curses on you"
+          }
+        ],
+        "frameType": 2,
+        "frameTypeId": "Rare",
+        "h": 1,
+        "icon": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL2Jhc2ljZGV4IiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/9ed22a2b94/basicdex.png",
+        "id": "a0305faab08470a8f736b712a0c3a277d9767545425fe87125707e5afd662e23",
+        "identified": true,
+        "ilvl": 31,
+        "inventoryId": "PassiveJewels",
+        "league": "Covens",
+        "name": "Maelström Hope",
+        "rarity": "Rare",
+        "typeLine": "Viridian Jewel",
+        "verified": false,
+        "w": 1,
+        "x": 16,
+        "y": 0
+      }
+    ],
+    "jewel_data": {
+      "10": {
+        "type": "JewelDex"
+      }
+    },
+    "mastery_effects": {
+      "19050": 22056,
+      "21324": 4500,
+      "29993": 17852,
+      "31039": 9986,
+      "32657": 48980,
+      "4707": 29652,
+      "48660": 17942,
+      "55348": 64511,
+      "7488": 62252
+    },
+    "skill_overrides": {
+      "23471": {
+        "activeEffectImage": "Art/2DArt/UIImages/InGame/AncestralTrial/PassiveTreeTattoos/RamakoTribePassiveBG.png",
+        "icon": "Art/2DArt/SkillIcons/passives/SpellSuppresionNode.png",
+        "isTattoo": true,
+        "name": "Tattoo of the Ramako Shaman",
+        "reminderText": [
+          "(40% of Damage from Suppressed Hits and Ailments they inflict is prevented)"
+        ],
+        "stats": [
+          "+2% chance to Suppress Spell Damage"
+        ]
+      },
+      "25011": {
+        "activeEffectImage": "Art/2DArt/UIImages/InGame/Village/RuneCraftingPassiveBG.png",
+        "activeIcon": "Art/2DArt/SkillIcons/passives/AtlasTrees/RuneGraftingIcon37.png",
+        "icon": "Art/2DArt/SkillIcons/passives/AtlasTrees/RuneGraftingIcon37.png",
+        "inactiveIcon": "Art/2DArt/SkillIcons/passives/AtlasTrees/RuneGraftingIcon37.png",
+        "isMastery": true,
+        "name": "Runegraft of Rallying",
+        "reminderText": [
+          "(Take 1% less Damage from Hits per Fortification. Maximum 20 Fortification. Fortification lasts 6 seconds)",
+          "(By default you gain 1 Valour on Melee Kill, or on Melee Hit against Rare or Unique enemies, no more than once every 0.5 seconds, up to a maximum of 50)",
+          "(Valour is gained while you have a Banner skill and augments the power of those skills)"
+        ],
+        "stats": [
+          "Gain 1 Fortification per 5 Valour consumed to place a Banner"
+        ]
+      },
+      "5237": {
+        "activeEffectImage": "Art/2DArt/UIImages/InGame/AncestralTrial/PassiveTreeTattoos/RamakoTribePassiveBG.png",
+        "icon": "Art/2DArt/SkillIcons/passives/SpellSuppresionNode.png",
+        "isTattoo": true,
+        "name": "Tattoo of the Ramako Shaman",
+        "reminderText": [
+          "(40% of Damage from Suppressed Hits and Ailments they inflict is prevented)"
+        ],
+        "stats": [
+          "+2% chance to Suppress Spell Damage"
+        ]
+      },
+      "5408": {
+        "activeEffectImage": "Art/2DArt/UIImages/InGame/AncestralTrial/PassiveTreeTattoos/RamakoTribePassiveBG.png",
+        "icon": "Art/2DArt/SkillIcons/passives/SpellSuppresionNode.png",
+        "isTattoo": true,
+        "name": "Tattoo of the Ramako Shaman",
+        "reminderText": [
+          "(40% of Damage from Suppressed Hits and Ailments they inflict is prevented)"
+        ],
+        "stats": [
+          "+2% chance to Suppress Spell Damage"
+        ]
+      },
+      "56589": {
+        "activeEffectImage": "Art/2DArt/UIImages/InGame/AncestralTrial/PassiveTreeTattoos/RamakoTribePassiveBG.png",
+        "icon": "Art/2DArt/SkillIcons/passives/SpellSuppresionNode.png",
+        "isTattoo": true,
+        "name": "Tattoo of the Ramako Shaman",
+        "reminderText": [
+          "(40% of Damage from Suppressed Hits and Ailments they inflict is prevented)"
+        ],
+        "stats": [
+          "+2% chance to Suppress Spell Damage"
+        ]
+      },
+      "6580": {
+        "activeEffectImage": "Art/2DArt/UIImages/InGame/AncestralTrial/PassiveTreeTattoos/RamakoTribePassiveBG.png",
+        "icon": "Art/2DArt/SkillIcons/passives/SpellSuppresionNode.png",
+        "isTattoo": true,
+        "name": "Tattoo of the Ramako Shaman",
+        "reminderText": [
+          "(40% of Damage from Suppressed Hits and Ailments they inflict is prevented)"
+        ],
+        "stats": [
+          "+2% chance to Suppress Spell Damage"
+        ]
+      }
+    }
+  },
+  "headers": {
+    "x-rate-limit-ip": "15:60:120,90:1800:600,180:7200:3600",
+    "x-rate-limit-ip-state": "1:60:0,2:1800:0,2:7200:0",
+    "x-rate-limit-policy": "backend-character-request-limit",
+    "x-rate-limit-rules": "Ip"
+  },
+  "params": {
+    "accountName": "Account1#0000",
+    "character": "Char1",
+    "realm": "pc"
+  },
+  "status": 200,
+  "url": "https://www.pathofexile.com/character-window/get-passive-skills"
+}

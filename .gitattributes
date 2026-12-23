@@ -1,0 +1,13 @@
+# Normalise text files to LF in the repository.
+* text=auto eol=lf
+
+# Golden fixtures: keep the exact bytes (parsers must handle both LF and CRLF themselves).
+shared/fixtures/** -text
+
+# Binary
+*.png binary
+*.ico binary
+*.icns binary
+*.gz binary
+*.cmd text eol=crlf
+*.bat text eol=crlf

@@ -1,0 +1,42 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "Capability for the overlay window: it listens to events from Rust and the main window and calls the overlay commands. Clipboard, hotkeys and Windows calls are done by Rust, not by the web layer. It may only read the snapshot cache (the main window downloads and writes it).",
+  "windows": [
+    "overlay"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:app:allow-version",
+    "core:event:allow-unlisten",
+    "allow-overlay-copy-item",
+    "allow-overlay-is-game-foreground",
+    "allow-overlay-cursor-position",
+    "allow-overlay-game-monitor-bounds",
+    "allow-overlay-set-escape-active",
+    "allow-overlay-show",
+    "allow-overlay-hide",
+    "allow-overlay-set-panel-rect",
+    "allow-snapshot-cache-read",
+    "allow-snapshot-cache-list",
+    "allow-verdict-wrong-log",
+    "allow-copy-debug-info",
+    "allow-overlay-stash-list",
+    "allow-stash-apply-saved",
+    "allow-overlay-settings",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://www.pathofexile.com/trade/search/*"
+        },
+        {
+          "url": "https://www.poewiki.net/wiki/*"
+        },
+        {
+          "url": "https://poedb.tw/*"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "body": {
+    "entries": [
+      {
+        "account": {
+          "challenges": {},
+          "name": "Account1#0000",
+          "twitch": {}
+        },
+        "character": {
+          "class": "Necromancer",
+          "experience": 3999000000,
+          "id": "042896dc1966b8a6214e5383aba5b8b931cfa049d17aafa37eb8a77c859b95da",
+          "level": 98,
+          "name": "Char1"
+        },
+        "dead": false,
+        "public": true,
+        "rank": 1
+      },
+      {
+        "account": {
+          "challenges": {},
+          "name": "Account2#0000",
+          "twitch": {}
+        },
+        "character": {
+          "class": "Juggernaut",
+          "experience": 3998000000,
+          "id": "dba0082ec68e72d47fa926dcc91fb9b00961ceb4342554a0c2aa567144a5a6d3",
+          "level": 98,
+          "name": "Char2"
+        },
+        "dead": false,
+        "public": true,
+        "rank": 2
+      },
+      {
+        "account": {
+          "challenges": {},
+          "name": "Account3#0000",
+          "twitch": {}
+        },
+        "character": {
+          "class": "Trickster",
+          "experience": 3997000000,
+          "id": "dfd5922f5aa9441e95d21ed58bb9f2209a004912a1232e89f75f725bd37f3d4a",
+          "level": 98,
+          "name": "Char3"
+        },
+        "dead": false,
+        "rank": 3
+      },
+      {
+        "account": {
+          "challenges": {},
+          "name": "Account4#0000",
+          "twitch": {}
+        },
+        "character": {
+          "class": "Inquisitor",
+          "experience": 3996000000,
+          "id": "8c09b37123eb0d9dcec63788149e576b1614ed481ad002512d0a47a09cbf59fc",
+          "level": 98,
+          "name": "Char4"
+        },
+        "dead": false,
+        "public": true,
+        "rank": 4
+      },
+      {
+        "account": {
+          "challenges": {},
+          "name": "Account5#0000",
+          "twitch": {}
+        },
+        "character": {
+          "class": "Champion",
+          "experience": 3995000000,
+          "id": "c1db13ab836db24060490c83b83c089adb1ce9e6e1899d81e02d398cec22e6b1",
+          "level": 98,
+          "name": "Char5"
+        },
+        "dead": false,
+        "rank": 5
+      },
+      {
+        "account": {
+          "challenges": {},
+          "name": "Account6#0000",
+          "twitch": {}
+        },
+        "character": {
+          "class": "Pathfinder",
+          "experience": 3994000000,
+          "id": "01dc6054f16adcd6557fd9261016d679b2b3ad2b4b1da6d19449e8ebe02697bf",
+          "level": 98,
+          "name": "Char6"
+        },
+        "dead": false,
+        "public": true,
+        "rank": 6
+      }
+    ],
+    "total": 15000
+  },
+  "headers": {
+    "x-rate-limit-ip": "5:5:10,10:10:30,15:10:300",
+    "x-rate-limit-ip-state": "2:5:0,2:10:0,2:10:0",
+    "x-rate-limit-policy": "ladder-view",
+    "x-rate-limit-rules": "Ip"
+  },
+  "params": {
+    "id": "Covens",
+    "limit": "200",
+    "offset": "0"
+  },
+  "status": 200,
+  "url": "https://www.pathofexile.com/api/ladders"
+}

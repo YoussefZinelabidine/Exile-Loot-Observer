@@ -1,0 +1,58 @@
+name: upstream-check
+
+# Daily, report only. Compares the live versions of RePoE, poe.re and GGG's skill-tree export repository (on GitHub)
+# with shared/upstream-pinned.json. Never sends a request to GGG's website or API.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_URL: ${{ vars.ELO_PROJECT_URL }}
+      CONTACT_EMAIL: ${{ vars.ELO_CONTACT_EMAIL }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare upstream versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${PROJECT_URL:-}" ] || [ -z "${CONTACT_EMAIL:-}" ]; then
+            echo "ELO_PROJECT_URL / ELO_CONTACT_EMAIL are not set; skipping (no User-Agent to send)."
+            exit 0
+          fi
+          UA="ELO-upstream-check/0.1 (+${PROJECT_URL}; contact: ${CONTACT_EMAIL})"
+          get() { curl --fail --silent --show-error --max-time 30 -A "$UA" "$@"; }
+
+          repoe=$(get https://repoe-fork.github.io/version.txt | tr -d '[:space:]')
+          current=$(get https://data.poe.re/current.json)
+          poere_patch=$(echo "$current" | jq -r '.current.poe1.patch // empty' 2>/dev/null || true)
+          poere_commit=$(echo "$current" | jq -r '.current.poe1.commit // empty' 2>/dev/null || true)
+          tree=$(get -H "Accept: application/vnd.github+json" https://api.github.com/repos/grindinggear/skilltree-export/commits/master | jq -r '.sha[0:12]')
+
+          pin() { jq -r --arg k "$1" '.[$k] // empty' shared/upstream-pinned.json; }
+          diffs=""
+          add() { diffs="${diffs}- $1: pinned '$2', live '$3'"$'\n'; }
+          [ "$repoe" = "$(pin repoe_version)" ] || add "RePoE version" "$(pin repoe_version)" "$repoe"
+          [ -z "$poere_patch" ] || [ "$poere_patch" = "$(pin poere_patch)" ] || add "poe.re patch" "$(pin poere_patch)" "$poere_patch"
+          if [ -n "$poere_commit" ] && [ -n "$(pin poere_commit)" ]; then
+            case "$poere_commit" in "$(pin poere_commit)"*) ;; *) add "poe.re commit" "$(pin poere_commit)" "$poere_commit" ;; esac
+          fi
+          if [ -n "$(pin skilltree_commit)" ]; then
+            [ "$tree" = "$(pin skilltree_commit)" ] || add "skill tree commit" "$(pin skilltree_commit)" "$tree"
+          else
+            echo "skilltree_commit is not pinned yet; live is $tree"
+          fi
+
+          if [ -z "$diffs" ]; then echo "No upstream changes."; exit 0; fi
+          printf 'Upstream changed:\n%s' "$diffs"
+          if [ -z "${DISCORD_WEBHOOK_URL:-}" ]; then echo "DISCORD_WEBHOOK_URL not set; not posting."; exit 0; fi
+          msg=$(printf 'ELO upstream check: something changed.\n%s' "$diffs" | jq -Rs '{content: .}')
+          curl --fail --silent --show-error --max-time 30 -H "Content-Type: application/json" -d "$msg" "$DISCORD_WEBHOOK_URL"

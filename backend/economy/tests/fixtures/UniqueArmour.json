@@ -1,0 +1,37 @@
+{
+ "lines": [
+  {
+   "id": 1,
+   "name": "Kaom's Heart",
+   "baseType": "Glorious Plate",
+   "variant": null,
+   "links": 6,
+   "chaosValue": 210,
+   "listingCount": 80,
+   "corrupted": false,
+   "count": 80
+  },
+  {
+   "id": 2,
+   "name": "Kaom's Heart",
+   "baseType": "Glorious Plate",
+   "variant": null,
+   "links": 0,
+   "chaosValue": 35,
+   "listingCount": 150,
+   "corrupted": false,
+   "count": 150
+  },
+  {
+   "id": 3,
+   "name": "Cheap Shirt",
+   "baseType": "Simple Robe",
+   "variant": null,
+   "links": 0,
+   "chaosValue": 0.4,
+   "listingCount": 500,
+   "corrupted": false,
+   "count": 500
+  }
+ ]
+}

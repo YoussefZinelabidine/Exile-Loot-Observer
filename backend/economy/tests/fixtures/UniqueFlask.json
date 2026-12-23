@@ -1,0 +1,15 @@
+{
+ "lines": [
+  {
+   "id": 1,
+   "name": "Dying Sun",
+   "baseType": "Ruby Flask",
+   "variant": null,
+   "links": 0,
+   "chaosValue": 4,
+   "listingCount": 44,
+   "corrupted": false,
+   "count": 44
+  }
+ ]
+}
