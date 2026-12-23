@@ -207,6 +207,18 @@ describe("rules outside the golden set", () => {
     expect(v.special_price_chaos).toBeNull();
   });
 
+  it("uniques: an entry for the item's base wins over the same name on another base", () => {
+    const u = golden("007-unique-ring-not-scored");
+    const d = clone(daily);
+    d.special_prices = [
+      { kind: "unique", name: u.item.name, base: "Other Base", variant: null, links: null, chaos: 9 },
+      { kind: "unique", name: u.item.name, base: u.item.base, variant: null, links: null, chaos: 4 },
+    ];
+    expect(scoreItem(u, patch, d).special_price_chaos).toBe(4);
+    u.item.base = "Unlisted Base"; // no entry for this base: fall back to the name only
+    expect(scoreItem(u, patch, d).special_price_chaos).toBe(9);
+  });
+
   it("tier gate comes from the daily file", () => {
     // T5 of 8 resistance fails at 0.4 but passes when the gate is wide open.
     const d = clone(daily);

@@ -117,12 +117,15 @@ def _qualifying(
     return out
 
 
-def _unique_price(daily: dict[str, Any], name: str | None) -> float | None:
+def _unique_price(daily: dict[str, Any], name: str | None, base: str | None = None) -> float | None:
     entries = [
         e
         for e in (daily.get("special_prices") or [])
         if e.get("kind") == "unique" and e.get("name") == name
     ]
+    # An entry for this item's base wins over the others (same name, other base).
+    on_base = [e for e in entries if base is not None and e.get("base") == base]
+    entries = on_base or entries
     # Several variants of one name: prefer the plain one (no variant, no links), else the first.
     plain = next((e for e in entries if not e.get("variant") and not e.get("links")), None)
     chosen = plain if plain is not None else (entries[0] if entries else None)
@@ -175,7 +178,7 @@ def score_item(parsed: Any, patch: Any, daily: Any) -> Verdict:
     # Special items: price lookup, not scored.
     if item["rarity"] == "Unique":
         verdict = _not_scored("unique_price_lookup", unrecognised)
-        verdict["special_price_chaos"] = _unique_price(daily, item.get("name"))
+        verdict["special_price_chaos"] = _unique_price(daily, item.get("name"), item.get("base"))
         return verdict
     # Item class or base not in the patch (or a class that is recognised but not scored).
     class_info = patch["item_classes"].get(item["item_class"])

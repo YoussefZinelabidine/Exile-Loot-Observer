@@ -1,0 +1,26 @@
+{
+ "lines": [
+  {
+   "id": 1,
+   "name": "Starforge",
+   "baseType": "Infernal Sword",
+   "variant": null,
+   "links": 0,
+   "chaosValue": 900,
+   "listingCount": 30,
+   "corrupted": false,
+   "count": 30
+  },
+  {
+   "id": 2,
+   "name": "Starforge",
+   "baseType": "Infernal Sword",
+   "variant": null,
+   "links": 6,
+   "chaosValue": 2800,
+   "listingCount": 12,
+   "corrupted": false,
+   "count": 12
+  }
+ ]
+}

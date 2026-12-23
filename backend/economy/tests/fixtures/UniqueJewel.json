@@ -1,0 +1,26 @@
+{
+ "lines": [
+  {
+   "id": 1,
+   "name": "Watcher's Eye",
+   "baseType": "Prismatic Jewel",
+   "variant": "Clarity",
+   "links": 0,
+   "chaosValue": 1200,
+   "listingCount": 25,
+   "corrupted": false,
+   "count": 25
+  },
+  {
+   "id": 2,
+   "name": "Watcher's Eye",
+   "baseType": "Prismatic Jewel",
+   "variant": "Haste",
+   "links": 0,
+   "chaosValue": 90,
+   "listingCount": 60,
+   "corrupted": false,
+   "count": 60
+  }
+ ]
+}

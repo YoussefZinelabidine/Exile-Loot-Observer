@@ -35,6 +35,7 @@ TABLES = {
     "crawler_outside_hits",
     "crawler_hard_stop",
 }
+TABLES_0004 = {"economy_rates", "economy_items"}
 TABLES_0002 = {
     "natural_rate_runs",
     "natural_rates",
@@ -53,7 +54,7 @@ NOW = datetime(2026, 11, 24, tzinfo=UTC)
 
 
 def test_metadata_has_expected_tables_and_no_plain_account_column():
-    assert set(Base.metadata.tables) == TABLES | TABLES_0002
+    assert set(Base.metadata.tables) == TABLES | TABLES_0002 | TABLES_0004
     for table in Base.metadata.tables.values():
         assert "account_name" not in table.columns
         assert "account" not in table.columns

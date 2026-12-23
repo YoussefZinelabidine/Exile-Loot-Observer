@@ -1,0 +1,159 @@
+{
+ "core": {
+  "items": [
+   {
+    "id": "chaos",
+    "name": "Chaos Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png",
+    "category": "Currency",
+    "detailsId": "chaos-orb"
+   },
+   {
+    "id": "divine",
+    "name": "Divine Orb",
+    "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MX1d/ec48896769/CurrencyModValues.png",
+    "category": "Currency",
+    "detailsId": "divine-orb"
+   }
+  ],
+  "rates": {
+   "divine": 0.004351
+  },
+  "primary": "chaos",
+  "secondary": "divine"
+ },
+ "lines": [
+  {
+   "id": "accelerating-catalyst",
+   "primaryValue": 0.4698,
+   "volumePrimaryValue": 36.33,
+   "maxVolumeCurrency": "chaos",
+   "maxVolumeRate": 2.13,
+   "sparkline": {
+    "totalChange": -75.26,
+    "data": [
+     -32.68,
+     -15.6,
+     -69.2,
+     -36.24,
+     13.3,
+     26.87,
+     -75.26
+    ]
+   }
+  },
+  {
+   "id": "chaos",
+   "primaryValue": 1,
+   "volumePrimaryValue": 800500,
+   "maxVolumeCurrency": "divine",
+   "maxVolumeRate": 229.8,
+   "sparkline": {
+    "totalChange": 5.43,
+    "data": [
+     1.28,
+     2.54,
+     1.56,
+     4.32,
+     3.99,
+     5.3,
+     5.43
+    ]
+   }
+  },
+  {
+   "id": "blessed",
+   "primaryValue": 0.119,
+   "volumePrimaryValue": 77.33,
+   "maxVolumeCurrency": "chaos",
+   "maxVolumeRate": 8.41,
+   "sparkline": {
+    "totalChange": -65.11,
+    "data": [
+     -46.87,
+     -58.29,
+     -66.83,
+     -65.42,
+     -71.69,
+     -70.64,
+     -65.11
+    ]
+   }
+  },
+  {
+   "id": "divine",
+   "primaryValue": 229.8,
+   "volumePrimaryValue": 800500,
+   "maxVolumeCurrency": "chaos",
+   "maxVolumeRate": 0.004351,
+   "sparkline": {
+    "totalChange": -5.15,
+    "data": [
+     -1.25,
+     -2.46,
+     -1.53,
+     -4.14,
+     -3.83,
+     -5.03,
+     -5.15
+    ]
+   }
+  },
+  {
+   "id": "exalted",
+   "primaryValue": 1.45,
+   "volumePrimaryValue": 11606,
+   "maxVolumeCurrency": "divine",
+   "maxVolumeRate": 158.3,
+   "sparkline": {
+    "totalChange": 10.84,
+    "data": [
+     -3.0,
+     -3.78,
+     -7.15,
+     -8.98,
+     -0.69,
+     14.2,
+     10.84
+    ]
+   }
+  }
+ ],
+ "items": [
+  {
+   "id": "accelerating-catalyst",
+   "name": "Accelerating Catalyst",
+   "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ2F0YWx5c3RzL1NwZWVkTW9kaWZpZXJDYXRhbHlzdCIsInNjYWxlIjoxfV0/6493f34e78/SpeedModifierCatalyst.png",
+   "category": "Catalysts",
+   "detailsId": "accelerating-catalyst"
+  },
+  {
+   "id": "chaos",
+   "name": "Chaos Orb",
+   "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png",
+   "category": "Currency",
+   "detailsId": "chaos-orb"
+  },
+  {
+   "id": "blessed",
+   "name": "Blessed Orb",
+   "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lJbXBsaWNpdE1vZCIsInNjYWxlIjoxfV0/48e700cc20/CurrencyImplicitMod.png",
+   "category": "Currency",
+   "detailsId": "blessed-orb"
+  },
+  {
+   "id": "divine",
+   "name": "Divine Orb",
+   "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lNb2RWYWx1ZXMiLCJzY2FsZSI6MX1d/ec48896769/CurrencyModValues.png",
+   "category": "Currency",
+   "detailsId": "divine-orb"
+  },
+  {
+   "id": "exalted",
+   "name": "Exalted Orb",
+   "image": "/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
+   "category": "Currency",
+   "detailsId": "exalted-orb"
+  }
+ ]
+}

@@ -255,6 +255,26 @@ def test_unique_prefers_the_plain_variant():
     assert score_item(u, PATCH, d)["special_price_chaos"] == 4
 
 
+def test_unique_entry_for_the_items_base_wins():
+    u = golden("007-unique-ring-not-scored")
+    d = clone(DAILY)
+    name, base = u["item"]["name"], u["item"]["base"]
+    d["special_prices"] = [
+        {
+            "kind": "unique",
+            "name": name,
+            "base": "Other Base",
+            "variant": None,
+            "links": None,
+            "chaos": 9,
+        },
+        {"kind": "unique", "name": name, "base": base, "variant": None, "links": None, "chaos": 4},
+    ]
+    assert score_item(u, PATCH, d)["special_price_chaos"] == 4
+    u["item"]["base"] = "Unlisted Base"  # no entry for this base: fall back to the name only
+    assert score_item(u, PATCH, d)["special_price_chaos"] == 9
+
+
 def test_tier_gate_comes_from_the_daily_file():
     # T5 of 8 resistance fails at 0.4 but passes when the gate is wide open.
     d = clone(DAILY)

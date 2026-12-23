@@ -1,0 +1,26 @@
+{
+ "lines": [
+  {
+   "id": 1,
+   "name": "Mageblood",
+   "baseType": "Heavy Belt",
+   "variant": null,
+   "links": 0,
+   "chaosValue": 160000,
+   "listingCount": 40,
+   "corrupted": false,
+   "count": 40
+  },
+  {
+   "id": 2,
+   "name": "Ventor's Gamble",
+   "baseType": "Gold Ring",
+   "variant": "Ventor",
+   "links": 0,
+   "chaosValue": 6.5,
+   "listingCount": 9,
+   "corrupted": false,
+   "count": 9
+  }
+ ]
+}

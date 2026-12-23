@@ -9,7 +9,8 @@ Rules (P2-38, P2-39, P3-6, decision P2-35):
   core flag, ``share`` = the smoothed share ``p_obs``, ``demand_low``, ``effective_obs`` and the
   provisional demand tier.
 - Thresholds are all null and ``validated`` is false until validation (Phase 5): the app caps every
-  verdict at PRICE CHECK. ``base_values`` and ``special_prices`` are empty until Phase 4.
+  verdict at PRICE CHECK. ``base_values``, ``special_prices`` and ``currency`` come from the
+  poe.ninja economy data (P4-B1) and are empty / absent when there is none.
 - Numbers are rounded to keep the file small: shares and demands to 6 decimals, effective sizes to
   2 (the app only compares fits against thresholds, far coarser than that).
 """
@@ -22,6 +23,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.common.models import AggBuildNode, AggModDemand, AggNodeClass, AggRun
+from backend.economy.daily import economy_sections
+from backend.economy.store import EconomyData
 from backend.snapshot.errors import BuildError
 
 BUDGET_BYTES = 500_000  # daily file budget, compressed (shared/schema/README.md)
@@ -103,7 +106,10 @@ def _ancestor(
 
 
 def build_daily_document(
-    run: RunData, patch_game_patch: str, built_at: datetime | None = None
+    run: RunData,
+    patch_game_patch: str,
+    built_at: datetime | None = None,
+    economy: EconomyData | None = None,
 ) -> dict[str, Any]:
     if run.status != "complete":
         raise BuildError(f"aggregation run is {run.status!r}, not complete")
@@ -192,7 +198,7 @@ def build_daily_document(
     if run.ladder_coverage is not None:
         freshness["ladder_coverage"] = round(run.ladder_coverage, 4)
     stamp = (built_at or datetime.now(UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return {
+    document = {
         "schema": "elo.daily",
         "schema_version": 1,
         "league": run.league_id,
@@ -216,3 +222,5 @@ def build_daily_document(
         "base_values": [],
         "special_prices": [],
     }
+    document.update(economy_sections(economy))  # P4-B1: poe.ninja prices, when there are any
+    return document

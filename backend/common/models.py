@@ -402,3 +402,36 @@ class AggModDemand(Base):
     core: Mapped[bool] = mapped_column(Boolean)
     core_rank: Mapped[int | None] = mapped_column(Integer)  # 1 = highest demand among core mods
     demand_tier: Mapped[str | None] = mapped_column(Text)  # provisional S / A / B
+
+
+class EconomyRate(Base):
+    """poe.ninja currency rates of one league on one day (migration 0004, P4-B1)."""
+
+    __tablename__ = "economy_rates"
+
+    league: Mapped[str] = mapped_column(Text, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    divine_chaos: Mapped[float | None] = mapped_column(Double)
+    rates: Mapped[Any | None] = mapped_column(JSONB)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EconomyItem(Base):
+    """One poe.ninja item line (base type, unique or cluster jewel) of a league and day."""
+
+    __tablename__ = "economy_items"
+    __table_args__ = (Index("ix_economy_items_league_day_kind", "league", "day", "kind"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    league: Mapped[str] = mapped_column(Text)
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    base_type: Mapped[str | None] = mapped_column(Text)
+    variant: Mapped[str | None] = mapped_column(Text)
+    ilvl: Mapped[int | None] = mapped_column(Integer)
+    influence: Mapped[str | None] = mapped_column(Text)
+    links: Mapped[int | None] = mapped_column(Integer)
+    corrupted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    chaos: Mapped[float] = mapped_column(Double)
+    listing_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

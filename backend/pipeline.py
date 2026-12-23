@@ -1,7 +1,8 @@
-r"""The nightly pipeline: classify -> aggregate -> build the daily file -> publish.
+r"""The nightly pipeline: classify -> aggregate -> economy -> build the daily file -> publish.
 
     python -m backend.pipeline --league <id> --date <YYYY-MM-DD | today>
 
+The economy step (P4-B1) imports poe.ninja prices; it is optional and never stops the run.
 ``today`` is the current UTC date. Each step stops the run when it fails: an alert goes out, and
 the aggregation run is marked ``failed`` where it applies (classify and aggregate). A failed run
 publishes nothing, so the apps keep the previous snapshot. The patch file is rebuilt in memory on
@@ -60,6 +61,7 @@ from backend.aggregation.run import AggregationError, run_aggregation
 from backend.classifier.run import ClassifyError, ClassifyResult, classify_league, load_context
 from backend.common import alerts
 from backend.common.models import AggRun
+from backend.economy.run import run_economy_step
 from backend.importers.store import DataStore
 from backend.snapshot.build_daily import build_daily_from_run
 from backend.snapshot.build_patch import build_patch_from_store
@@ -92,6 +94,8 @@ class Steps:
     record_patch: Callable[[BuiltFile], None]
     publish: Callable[[BuiltFile, BuiltFile, str | None], PublishResult]
     alert: Callable[[str], None] = lambda message: alerts.send_alert(message)
+    # P4-B1: poe.ninja prices; best effort, a failure never stops the run
+    economy: Callable[[str], object] = lambda league: None
 
 
 def _mark_failed(steps: Steps, league: str, run_date: date, error: str) -> None:
@@ -148,6 +152,11 @@ def run_pipeline(league: str, run_date: date, steps: Steps) -> int:
         run_id = steps.aggregate(league, run_date, patch_data)  # marks its own failures
     except Exception as exc:
         return fail("aggregation", exc, mark=True)
+
+    try:
+        steps.economy(league)
+    except Exception:  # prices are optional: the daily file is built without new ones
+        logger.warning("the economy step failed; continuing without new prices", exc_info=True)
 
     try:
         with steps.session_scope() as session:
@@ -227,6 +236,7 @@ def default_steps(session_scope: SessionFactory, store: DataStore, settings: Any
         published_patch_key=lambda: published_patch_key(data_dir),
         record_patch=lambda patch: record_patch(data_dir, patch),
         publish=do_publish,
+        economy=lambda league: run_economy_step(session_scope, league, settings),
     )
 
 

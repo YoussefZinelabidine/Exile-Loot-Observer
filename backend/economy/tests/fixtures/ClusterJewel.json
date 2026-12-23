@@ -1,0 +1,33 @@
+{
+ "lines": [
+  {
+   "id": 1,
+   "name": "Large Cluster Jewel",
+   "baseType": "Large Cluster Jewel",
+   "variant": "8 passives",
+   "levelRequired": 84,
+   "chaosValue": 30,
+   "listingCount": 18,
+   "corrupted": false
+  },
+  {
+   "id": 2,
+   "name": "Large Cluster Jewel",
+   "baseType": "Large Cluster Jewel",
+   "variant": "12 passives",
+   "levelRequired": 84,
+   "chaosValue": 6,
+   "listingCount": 50,
+   "corrupted": false
+  },
+  {
+   "id": 3,
+   "name": "Medium Cluster Jewel",
+   "baseType": "Medium Cluster Jewel",
+   "variant": "4 passives",
+   "chaosValue": 0.5,
+   "listingCount": 300,
+   "corrupted": false
+  }
+ ]
+}

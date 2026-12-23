@@ -68,8 +68,11 @@ function qualifyingStats(
   return { qualifying };
 }
 
-function uniquePrice(daily: DailyFile, name: string | null): number | null {
-  const entries = (daily.special_prices ?? []).filter((e) => e.kind === "unique" && e.name === name);
+function uniquePrice(daily: DailyFile, name: string | null, base: string | null): number | null {
+  const all = (daily.special_prices ?? []).filter((e) => e.kind === "unique" && e.name === name);
+  // An entry for this item's base wins over the others (same name, other base).
+  const onBase = base === null ? [] : all.filter((e) => e.base === base);
+  const entries = onBase.length > 0 ? onBase : all;
   // Several variants of one name: prefer the plain one (no variant, no links), else the first listed.
   const plain = entries.find((e) => !e.variant && !e.links);
   return (plain ?? entries[0])?.chaos ?? null;
@@ -117,7 +120,7 @@ export function scoreItemDetailed(parsed: ScoreInput, patch: PatchFile, daily: D
       low_data: false,
       reasons: withUnrecognised(["unique_price_lookup"], unrecognised),
       counted_stat_ids: [],
-      special_price_chaos: uniquePrice(daily, item.name),
+      special_price_chaos: uniquePrice(daily, item.name, item.base ?? null),
       },
     };
   }

@@ -8,17 +8,22 @@ daily file's ``patch_ref``. Nothing is published; the size is reported against t
 import argparse
 import gzip
 import json
+import logging
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.common.snapshot_models import Daily
+from backend.economy.store import load_economy
 from backend.snapshot.daily import BUDGET_BYTES, build_daily_document, load_run
 from backend.snapshot.errors import BuildError
 from backend.snapshot.files import BuiltFile, build_file
+
+logger = logging.getLogger(__name__)
 
 
 def read_game_patch(path: Path) -> str:
@@ -40,7 +45,13 @@ def build_daily_from_run(
     session: Session, run_id: int, game_patch: str, built_at: datetime | None = None
 ) -> BuiltFile:
     run = load_run(session, run_id)
-    document = build_daily_document(run, game_patch, built_at)
+    economy = None
+    try:
+        with session.begin_nested():
+            economy = load_economy(session, run.league_id, run.run_date)
+    except SQLAlchemyError:  # prices are optional (e.g. migration 0004 not applied)
+        logger.warning("could not read the economy data; building without prices", exc_info=True)
+    document = build_daily_document(run, game_patch, built_at, economy)
     return build_file(f"daily-{document['crawl_date']}", document, Daily, "daily file")
 
 
