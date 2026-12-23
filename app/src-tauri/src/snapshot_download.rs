@@ -80,7 +80,7 @@ pub async fn download_snapshot_file(url: String) -> Result<Response, String> {
     let client = reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)
         .read_timeout(READ_TIMEOUT)
-        .user_agent("ELO-app")
+        .user_agent(concat!("ELO/", env!("CARGO_PKG_VERSION")))
         // GitHub release assets redirect to another host; follow redirects, but only over https.
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             if attempt.previous().len() < MAX_REDIRECTS && attempt.url().scheme() == "https" {

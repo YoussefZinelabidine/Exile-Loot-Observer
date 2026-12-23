@@ -1,6 +1,6 @@
 [package]
 name = "elo"
-version = "0.0.1"
+version = "0.1.0"
 description = "ELO — Exile Loot Observer"
 edition = "2021"
 
@@ -20,6 +20,8 @@ reqwest = { version = "0.12.28", default-features = false, features = ["rustls-t
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-opener = "2.7.3"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 # The overlay (hotkeys, clipboard, window handling) is Windows-only.
 [target.'cfg(windows)'.dependencies]

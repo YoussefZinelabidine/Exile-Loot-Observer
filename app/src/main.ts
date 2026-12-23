@@ -9,6 +9,7 @@ import "./styles/theme.css";
 import App from "./App.svelte";
 import { startHotkeyStatus } from "./lib/hotkeys/status";
 import { loadSettings } from "./lib/settings";
+import { updater } from "./lib/update";
 import { startSnapshotService } from "./lib/snapshot/start";
 import { stashService } from "./lib/stash-search/service";
 
@@ -20,6 +21,8 @@ void startSnapshotService();
 void startHotkeyStatus();
 // The player's settings (from Rust) and the saved stash searches (Rust needs them for the overlay list and Ctrl+1..5).
 void loadSettings();
+// App updates: first check after 30 s, then every 6 h; the player decides when to install (main window only).
+updater().start();
 void stashService().start();
 
 export default app;

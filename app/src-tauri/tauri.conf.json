@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "ELO",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "identifier": "com.exilelootobserver.elo",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -44,10 +44,24 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/icon.ico",
       "icons/icon.png"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQzNzRDRTZGOUY5RTY3QzUKUldURlo1NmZiODUwUXdGYXNVOGFvbEE3KzVjMWtmbUh3SFRNdWdiZlpHam9QSUNkZXRHN1hSQ0MK",
+      "endpoints": [
+        "https://github.com/YoussefZinelabidine/Exile-Loot-Observer/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

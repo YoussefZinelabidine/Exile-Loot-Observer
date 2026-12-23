@@ -6,6 +6,7 @@
   import { bannerText, hotkeyStatus } from "./lib/hotkeys/status";
   import { snapshotSource } from "./lib/snapshot/source";
   import { dataStatus } from "./lib/farm/status";
+  import { updater } from "./lib/update";
   import FirstRun from "./screens/FirstRun.svelte";
   import { settingsLoaded, settingsStore, updateSettings } from "./lib/settings";
 
@@ -26,6 +27,8 @@
     return () => clearInterval(t);
   });
   const status = $derived(dataStatus($snapshotSource, now));
+  const updates = updater();
+  const updateState = updates.state;
   const banner = $derived(bannerText($hotkeyStatus));
   // The first-run screen is shown once: after the settings were read and the flag is not set.
   const firstRun = $derived($settingsLoaded && !$settingsStore.firstRunDone);
@@ -54,6 +57,14 @@
         {s.label}
       </button>
     {/each}
+    {#if $updateState.kind === "available" || $updateState.kind === "installing"}
+      <div class="update" data-testid="update-card">
+        <span>Update available — v{$updateState.version}</span>
+        <button type="button" disabled={$updateState.kind === "installing"} onclick={() => void updates.install()}>
+          {$updateState.kind === "installing" ? "Installing…" : "Install and restart"}
+        </button>
+      </div>
+    {/if}
     <div class="status" data-testid="sidebar-status" data-tone={status.tone}>
       {#if status.text}{status.text}{:else}No data loaded{/if}
       {#if status.sub}<br />{status.sub}{/if}
@@ -72,6 +83,30 @@
 {/if}
 
 <style>
+  .update {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-control);
+    font-size: 12px;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .update button {
+    font: inherit;
+    font-size: 12px;
+    color: var(--bg);
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-control);
+    padding: 5px 8px;
+    cursor: pointer;
+  }
+  .update button:disabled {
+    opacity: 0.6;
+  }
   .shell {
     display: flex;
     height: 100vh;

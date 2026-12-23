@@ -6,6 +6,7 @@
   import { bindingLabel, DEFAULT_SETTINGS, settingsStore, updateSettings, type Binding, type Settings } from "../lib/settings";
   import { snapshotSource, snapshotStatus } from "../lib/snapshot/source";
   import { checkSnapshotNow } from "../lib/snapshot/start";
+  import { updater, updateLine } from "../lib/update";
   import { stashService, type StashService } from "../lib/stash-search";
 
   let { service = stashService() }: { service?: StashService } = $props();
@@ -14,6 +15,8 @@
   // svelte-ignore state_referenced_locally
   const stashError = service.error;
 
+  const updates = updater();
+  const updateState = updates.state;
   let message = $state("");
   let checking = $state(false);
   let now = $state(new Date());
@@ -71,6 +74,19 @@
     <button type="button" data-testid="check-now" disabled={checking} onclick={() => void checkNow()}>
       {checking ? "Checking…" : "Check now"}
     </button>
+  </div>
+</section>
+
+<section class="panel" aria-label="App updates">
+  <h2>App updates</h2>
+  <p data-testid="update-line">{updateLine($updateState)}</p>
+  <div class="actions">
+    <button type="button" data-testid="update-check" disabled={$updateState.kind === "checking" || $updateState.kind === "installing"} onclick={() => void updates.checkNow()}>
+      Check for updates
+    </button>
+    {#if $updateState.kind === "available"}
+      <button type="button" data-testid="update-install" onclick={() => void updates.install()}>Install and restart</button>
+    {/if}
   </div>
 </section>
 
