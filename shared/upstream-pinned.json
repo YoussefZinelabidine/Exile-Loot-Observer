@@ -1,0 +1,7 @@
+{
+  "_comment": "Upstream versions active on the home server (data_versions, status active). The daily upstream-check workflow compares the live versions with these values and posts a Discord message when they differ. Update after activating a new upstream version.",
+  "repoe_version": "3.30.0.4.3",
+  "poere_patch": "3.30.0.4.3",
+  "poere_commit": "286efe1",
+  "skilltree_commit": "550fb34ae7fc"
+}

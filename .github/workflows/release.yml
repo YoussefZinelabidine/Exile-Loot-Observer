@@ -1,0 +1,63 @@
+name: release
+
+# Runs when a tag such as v0.1.0 is pushed. Produces a DRAFT GitHub Release with the NSIS installer,
+# its updater signature and latest.json. The owner reviews and publishes the draft.
+#
+# NOTE (P4-F5): the updater itself (tauri-plugin-updater, the public key and "createUpdaterArtifacts" in
+# app/src-tauri/tauri.conf.json) lands in P4-F5. Until then tauri-action builds the installer, and the signature
+# and latest.json steps only produce output once that config exists.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # create the draft release; nothing else
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+      - name: Install frontend dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+      - uses: tauri-apps/tauri-action@v0
+        id: tauri
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: "ELO ${{ github.ref_name }}"
+          releaseDraft: true
+          prerelease: false
+          # latest.json (updater manifest) is uploaded by tauri-action once updater artifacts are enabled (P4-F5).
+          includeUpdaterJson: true
+          args: --bundles nsis
+      - name: Installer size check (max 30 MB)
+        shell: pwsh
+        run: |
+          $max = 30MB
+          $files = Get-ChildItem -Path app/src-tauri/target -Recurse -Filter *-setup.exe -ErrorAction SilentlyContinue
+          if (-not $files) { Write-Error "No NSIS installer found"; exit 1 }
+          foreach ($f in $files) {
+            Write-Host ("{0}: {1:N1} MB" -f $f.Name, ($f.Length / 1MB))
+            if ($f.Length -gt $max) { Write-Error "$($f.Name) is larger than 30 MB"; exit 1 }
+          }
