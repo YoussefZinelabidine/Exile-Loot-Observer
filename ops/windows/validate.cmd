@@ -16,7 +16,7 @@ if not exist "%DATA_DIR%\logs" mkdir "%DATA_DIR%\logs"
 set "LOG=%DATA_DIR%\logs\validate-%TODAY%.log"
 forfiles /p "%DATA_DIR%\logs" /m validate-*.log /d -30 /c "cmd /c del @path" >nul 2>&1
 echo ===== validate start (%ELO_LEAGUE%) >> "%LOG%"
-".venv\Scripts\python.exe" -m backend.crawler.validate --league "%ELO_LEAGUE%" >> "%LOG%" 2>&1
+".venv\Scripts\python.exe" -m backend.crawler.validate --league "%ELO_LEAGUE%" %ELO_VALIDATE_LIMITS% >> "%LOG%" 2>&1
 set "RC=%ERRORLEVEL%"
 echo ===== validate end, exit %RC% >> "%LOG%"
 exit /b %RC%
