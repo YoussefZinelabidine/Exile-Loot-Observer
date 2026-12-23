@@ -57,6 +57,17 @@ interface Matcher {
   fixed?: number[];
   /** RePoE condition per kept stat: the raw value must lie within it for this text variant to apply. */
   cond: { min?: number | null; max?: number | null; negated?: boolean | null }[];
+  /** Position in RePoE order: the first reading of a stat set wins. */
+  order: number;
+  /** First word of the leading literal ("" when the text starts with a number). */
+  key: string;
+  /** The longest literal part: every matching line contains it. */
+  needle: string;
+}
+
+function firstWord(text: string): string {
+  const i = text.indexOf(" ");
+  return i < 0 ? "" : text.slice(0, i);
 }
 
 export interface StatMatch {
@@ -72,7 +83,35 @@ export interface StatMatch {
   range_tolerance: number[];
 }
 
-const cache = new WeakMap<PatchFile, Matcher[]>();
+interface MatcherIndex {
+  byWord: Map<string, Matcher[]>;
+  rest: Matcher[];
+}
+
+const cache = new WeakMap<PatchFile, MatcherIndex>();
+
+function matcherIndex(patch: PatchFile): MatcherIndex {
+  let index = cache.get(patch);
+  if (!index) {
+    index = { byWord: new Map(), rest: [] };
+    for (const m of buildMatchers(patch)) {
+      if (!m.key) index.rest.push(m);
+      else {
+        const list = index.byWord.get(m.key);
+        if (list) list.push(m);
+        else index.byWord.set(m.key, [m]);
+      }
+    }
+    cache.set(patch, index);
+  }
+  return index;
+}
+
+/** Builds the matchers now (the first parse then pays nothing); call when the patch is loaded. */
+export function warmMatchers(patch: PatchFile): void {
+  matcherIndex(patch);
+  primaryStats(patch);
+}
 
 function buildMatchers(patch: PatchFile): Matcher[] {
   const out: Matcher[] = [];
@@ -92,9 +131,12 @@ function buildMatchers(patch: PatchFile): Matcher[] {
       let src = "^";
       const slotOfId = new Map<number, number>(); // stat index -> capture slot
       const slotFactor: number[] = [];
+      const segments: string[] = [""]; // literal runs between visible placeholders
+      let lead: string | null = null; // the literal before the first visible placeholder
       for (let i = 0; i < parts.length; i++) {
         if (i % 2 === 0) {
           src += escapeRegExp(parts[i]);
+          segments[segments.length - 1] += parts[i];
           continue;
         }
         const idx = Number(parts[i]);
@@ -102,8 +144,11 @@ function buildMatchers(patch: PatchFile): Matcher[] {
         slotOfId.set(idx, slotFactor.length);
         slotFactor.push(factors[idx] ?? 1);
         src += PLACEHOLDER;
+        if (lead === null) lead = segments[segments.length - 1];
+        segments.push("");
       }
       src += "$";
+      if (lead === null) lead = segments[0];
 
       // Hidden stats: a translation group can hold stats the text does not show.
       // With visible numbers, only stats with a visible {n} (format not "ignore") belong to the mod.
@@ -129,6 +174,16 @@ function buildMatchers(patch: PatchFile): Matcher[] {
           }
         });
       }
+      // A translation of one stat with no number and no condition is a flag: the text shown is
+      // the stat itself, so it is not hidden and its value is 1 (P4-B4, e.g. Corrupted Blood
+      // immunity).
+      if (keep.length === 0 && slotFactor.length === 0 && t.ids.length === 1) {
+        const c = e.condition[0];
+        if (!c || (c.min == null && c.max == null)) {
+          keep.push(0);
+          fixed.push(1);
+        }
+      }
       if (keep.length === 0) continue;
 
       out.push({
@@ -139,6 +194,9 @@ function buildMatchers(patch: PatchFile): Matcher[] {
         factor: slotFactor,
         fixed: slotFactor.length === 0 ? fixed : undefined,
         cond: keep.map((i) => e.condition[i] ?? {}),
+        order: out.length,
+        key: firstWord(lead),
+        needle: segments.reduce((a, b) => (b.length > a.length ? b : a), ""),
       });
     }
   });
@@ -153,11 +211,10 @@ function buildMatchers(patch: PatchFile): Matcher[] {
  * condition: min when min > 0 (a lower bound if max differs), else max. Fine for on/off stats.
  */
 export function matchStatLine(patch: PatchFile, line: string): StatMatch[] {
-  let matchers = cache.get(patch);
-  if (!matchers) {
-    matchers = buildMatchers(patch);
-    cache.set(patch, matchers);
-  }
+  const index = matcherIndex(patch);
+  const matchers = index.rest.filter((m) => line.includes(m.needle));
+  matchers.push(...(index.byWord.get(firstWord(line)) ?? []));
+  matchers.sort((a, b) => a.order - b.order);
   const found = new Map<string, StatMatch>();
   for (const m of matchers) {
     const r = m.regex.exec(line);
@@ -193,4 +250,33 @@ export function matchStatLine(patch: PatchFile, line: string): StatMatch[] {
     if (!found.has(key)) found.set(key, { group: m.group, stat_ids: [...m.ids], values, ranges, range_tolerance });
   }
   return [...found.values()];
+}
+
+const primaryCache = new WeakMap<PatchFile, Set<string>>();
+
+/** Stat ids that any family of any tier set or any base implicit uses (mirrors PatchIndex.primary_stats). */
+export function primaryStats(patch: PatchFile): Set<string> {
+  let found = primaryCache.get(patch);
+  if (!found) {
+    found = new Set<string>();
+    for (const set of Object.values(patch.tier_sets ?? {})) {
+      for (const family of Object.values(set)) for (const id of family.stat_ids) found.add(id);
+    }
+    for (const base of Object.values(patch.bases ?? {})) for (const id of base.implicit_stat_ids ?? []) found.add(id);
+    primaryCache.set(patch, found);
+  }
+  return found;
+}
+
+/**
+ * When a line reads several ways, prefer the readings whose stats are possible on this base (in its ladders or
+ * implicits), then those any base uses, over stats that only exist for their text. Mirrors Normaliser._match.
+ */
+export function narrowMatches(patch: PatchFile, matches: StatMatch[], baseStats: Set<string>): StatMatch[] {
+  if (matches.length < 2) return matches;
+  for (const pool of [baseStats, primaryStats(patch)]) {
+    const known = matches.filter((m) => m.stat_ids.every((id) => pool.has(id)));
+    if (known.length > 0) return known;
+  }
+  return matches;
 }

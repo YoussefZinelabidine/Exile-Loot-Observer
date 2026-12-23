@@ -201,12 +201,57 @@ def _apply_hint(
     return options
 
 
-# Lines that are a flag on the item, not a mod: never a gap in the stat texts (P4-B3).
-_NOT_A_MOD = re.compile(r"^implicit modifiers cannot be changed\.?$", re.IGNORECASE)
+def _untiered_match(
+    tier_set: dict[str, dict[str, Any]], matches: list[StatMatch]
+) -> StatMatch | None:
+    """The one reading of a line whose stats are in none of the base's ladders, else ``None``.
+
+    Such a line is a real mod from a source the base's ladders do not cover (essence, delve,
+    influence, eldritch, veiled or other special mods): its stat and value are kept, without a
+    tier and with an unknown affix. A line that reads several ways, or whose stat is in a ladder
+    (so the value fits no tier: a merged line, a misread) stays unrecognised, never a guess.
+    """
+    if len({tuple(m.stat_ids) for m in matches}) != 1:
+        return None
+    match = matches[0]
+    for family in tier_set.values():
+        if any(s in family["stat_ids"] for s in match.stat_ids):
+            return None
+    return match
 
 
-def _is_not_a_mod(text: str) -> bool:
-    return bool(_NOT_A_MOD.match(text.strip()))
+# Uniques whose base the patch lacks but whose class is known (P4-B4).
+_UNIQUE_BASE_CLASS = {"Timeless Jewel": "Jewel", "Prismatic Jewel": "Jewel"}
+
+
+# Lines that are a flag, a note or a granted effect on the item, not a mod with a stat the
+# scoring can use: never a gap in the stat texts (P4-B3, P4-B4).
+_NOT_A_MOD = re.compile(
+    r"^(?:"
+    r"implicit modifiers cannot be changed"
+    r"|can have up to \d+ crafted modifiers"
+    r"|cannot roll \w+ modifiers"
+    r"|can be anointed"
+    r")\.?$",
+    re.IGNORECASE,
+)
+# Granted effects and passives the item carries: not mods for uniques and enchantments. On a
+# rare or magic item they stay counted as gaps.
+_GRANTED = re.compile(
+    r"^(?:"
+    r"allocates .+"
+    r"|socketed gems are supported by level \d+ .+"
+    r"|grants level \d+ .+"
+    r"|trigger a socketed .+"
+    r"|spells triggered this way .+"
+    r")\.?$",
+    re.IGNORECASE,
+)
+
+
+def _is_not_a_mod(text: str, granted_ok: bool = False) -> bool:
+    text = text.strip()
+    return bool(_NOT_A_MOD.match(text) or (granted_ok and _GRANTED.match(text)))
 
 
 class Normaliser:
@@ -214,6 +259,41 @@ class Normaliser:
 
     def __init__(self, patch: PatchIndex):
         self.patch = patch
+        self._required: dict[int, frozenset[str]] = {}
+        self._warned_bases: set[str] = set()
+
+    def _match(self, text: str, base_stats: frozenset[str]) -> list[StatMatch]:
+        """Readings of a line. When several, prefer those whose stats are possible on this base
+        (in its ladders, implicits or bench crafts), then those any base's ladders or implicits
+        use, over stats that only exist for their text (P4-B4). Mirrored by ``narrowMatches`` in
+        the app parser."""
+        matches = self.patch.match_line(text)
+        if len(matches) > 1:
+            for pool in (base_stats, self.patch.primary_stats):
+                known = [m for m in matches if all(s in pool for s in m.stat_ids)]
+                if known:
+                    return known
+        return matches
+
+    def _stats_of(self, family: dict[str, Any]) -> frozenset[str]:
+        """Stats a family needs on the item: those that show a line. A stat whose value is 0
+        in every tier only labels a granted effect (support gem, ...) and is not required."""
+        key = id(family)
+        found = self._required.get(key)
+        if found is None:
+            zero = {
+                sid
+                for sid in family["stat_ids"]
+                if all(
+                    s["min"] == 0 and s["max"] == 0
+                    for t in family["tiers"]
+                    for s in t["stats"]
+                    if s["id"] == sid
+                )
+            }
+            found = frozenset(set(family["stat_ids"]) - zero or family["stat_ids"])
+            self._required[key] = found
+        return found
 
     # ------------------------------------------------------------ public
 
@@ -283,18 +363,31 @@ class Normaliser:
         rarity = fields["rarity"]
         if base_info is None and rarity != "Unique":
             raise NormaliserError("unsupported_item", f"base {base!r} is not in the patch")
+        mapped_class = ""
         if base_info is None:
-            # The API gives no item class for a unique whose base the patch lacks; the schema
-            # needs a string, so it stays empty.
-            logger.warning(
-                "unique with a base not in the patch: base=%r, item_class left empty", base
-            )
+            # The API gives no item class for a unique whose base the patch lacks. Timeless and
+            # Prismatic Jewels are jewels the patch has no base for (P4-B4); any other base is
+            # logged once and its class stays empty (the schema needs a string).
+            fallback = _UNIQUE_BASE_CLASS.get(base)
+            if fallback and fallback in self.patch.item_classes:
+                mapped_class = fallback
+            elif base not in self._warned_bases:
+                self._warned_bases.add(base)
+                logger.warning(
+                    "unique with a base not in the patch: base=%r, item_class left empty", base
+                )
         if not isinstance(fields["ilvl"], int) or isinstance(fields["ilvl"], bool):
             raise NormaliserError("invalid_item", "the item has no item level")
-        item_class = base_info["item_class"] if base_info else ""
+        item_class = base_info["item_class"] if base_info else mapped_class
         tier_set = self.patch.tier_sets.get(base_info["tier_set"], {}) if base_info else {}
         implicit_ids = list(base_info.get("implicit_stat_ids") or []) if base_info else []
 
+        class_craft = (self.patch.item_classes.get(item_class) or {}).get(
+            "craftable_stat_ids"
+        ) or []
+        base_stats = frozenset(implicit_ids).union(
+            class_craft, *(family["stat_ids"] for family in tier_set.values())
+        )
         mods: list[NormalisedMod] = []
         unrecognised = _Unrecognised()
         checked = 0
@@ -319,17 +412,37 @@ class Normaliser:
                 lines = by_source[source]
                 if source in ("implicit", "enchant"):
                     self._implicit_lines(
-                        lines, source, fields["corrupted"], implicit_ids, base, mods, unrecognised
+                        lines,
+                        source,
+                        fields["corrupted"],
+                        implicit_ids,
+                        base,
+                        mods,
+                        unrecognised,
+                        base_stats,
                     )
                     continue
                 before = len(unrecognised)
                 if source == "crafted":
-                    self._crafted_lines(lines, tier_set, hints, base, mods, unrecognised)
+                    self._crafted_lines(
+                        lines, tier_set, hints, base, mods, unrecognised, base_stats
+                    )
                 else:
                     self._ladder_lines(
-                        lines, source, tier_set, fields["ilvl"], hints, base, mods, unrecognised
+                        lines,
+                        source,
+                        tier_set,
+                        fields["ilvl"],
+                        hints,
+                        base,
+                        mods,
+                        unrecognised,
+                        base_stats,
                     )
                 affix_unknown = affix_unknown or len(unrecognised) > before
+                affix_unknown = affix_unknown or any(
+                    source != "crafted" and m.source == source and m.family is None for m in mods
+                )
             for key in UNMAPPED_KEYS:
                 for line in _lines(item, key, "unmapped"):
                     checked += 1
@@ -367,9 +480,10 @@ class Normaliser:
                 item_out["open_prefixes"] = max(0, max_p - slots["prefix"])
                 item_out["open_suffixes"] = max(0, max_s - slots["suffix"])
         scored = not (class_info and class_info.get("scored") is False)
+        enchant_texts = {line.text for line in _lines(item, "enchantMods", "enchant")}
         kinds = [
             ""
-            if scored and not _is_not_a_mod(text)
+            if scored and not _is_not_a_mod(text, rarity == "Unique" or text in enchant_texts)
             else ("not scored" if not scored else "not a mod")
             for text in unrecognised
         ]
@@ -414,9 +528,10 @@ class Normaliser:
         base: str,
         mods: list[NormalisedMod],
         unrecognised: _Unrecognised,
+        base_stats: frozenset[str],
     ) -> None:
         for line in lines:
-            matches = self.patch.match_line(line.text)
+            matches = self._match(line.text, base_stats)
             if not matches:
                 self._report(base, line.text, "no stat text matches", unrecognised)
                 continue
@@ -443,12 +558,13 @@ class Normaliser:
         base: str,
         mods: list[NormalisedMod],
         unrecognised: _Unrecognised,
+        base_stats: frozenset[str],
     ) -> None:
         for line in lines:
             if hints.get((line.source, line.index)) is MERGED:
                 self._report(base, line.text, "merged line (several mods)", unrecognised)
                 continue
-            matches = self.patch.match_line(line.text)
+            matches = self._match(line.text, base_stats)
             if not matches:
                 self._report(base, line.text, "no stat text matches", unrecognised)
                 continue
@@ -495,13 +611,14 @@ class Normaliser:
         base: str,
         mods: list[NormalisedMod],
         unrecognised: _Unrecognised,
+        base_stats: frozenset[str],
     ) -> None:
         matched: list[tuple[_Line, list[StatMatch]]] = []
         for line in lines:
             if hints.get((line.source, line.index)) is MERGED:
                 self._report(base, line.text, "merged line (several mods)", unrecognised)
                 continue
-            matches = self.patch.match_line(line.text)
+            matches = self._match(line.text, base_stats)
             if not matches:
                 self._report(base, line.text, "no stat text matches", unrecognised)
             else:
@@ -519,7 +636,7 @@ class Normaliser:
             options = [
                 o
                 for o in _ladder_options(tier_set, matches, ilvl)
-                if all(s in present for s in tier_set[o.family]["stat_ids"])
+                if self._stats_of(tier_set[o.family]) <= present
             ]
             prepared.append((line, matches, options, hint))
 
@@ -531,12 +648,12 @@ class Normaliser:
             if hint is not None:
                 continue
             for o in options:
-                if len(tier_set[o.family]["stat_ids"]) > 1:
+                if len(self._stats_of(tier_set[o.family])) > 1:
                     cover.setdefault(o.family, set()).update(o.match.stat_ids)
         incomplete = {
-            fam: set(tier_set[fam]["stat_ids"])
+            fam: set(self._stats_of(tier_set[fam]))
             for fam, covered in cover.items()
-            if not set(tier_set[fam]["stat_ids"]) <= covered
+            if not self._stats_of(tier_set[fam]) <= covered
         }
         incomplete_stats = set().union(*incomplete.values()) if incomplete else set()
 
@@ -549,6 +666,10 @@ class Normaliser:
             if hint is not None:
                 options = _apply_hint(options, tier_set, hint)
             if not options:
+                untiered = _untiered_match(tier_set, matches)
+                if untiered is not None:  # P4-B4: a known stat this base has no ladder for
+                    mods.append(NormalisedMod(source, None, untiered.stat_ids, untiered.values))
+                    continue
                 self._report(base, line.text, "no tier ladder fits", unrecognised)
                 continue
             if any(o.hinted for o in options):
@@ -576,7 +697,7 @@ class Normaliser:
         half = {
             fam
             for fam, stats in resolved_stats.items()
-            if len(tier_set[fam]["stat_ids"]) > 1 and not set(tier_set[fam]["stat_ids"]) <= stats
+            if len(self._stats_of(tier_set[fam])) > 1 and not self._stats_of(tier_set[fam]) <= stats
         }
         if half:
             kept = []

@@ -1,6 +1,6 @@
 import type { PatchFamily, PatchFile, PatchTier } from "../snapshot/types";
 import { ParseError } from "./errors";
-import { matchStatLine, type StatMatch } from "./translations";
+import { matchStatLine, narrowMatches, type StatMatch } from "./translations";
 import { displayText, normalizeText, splitSections } from "./text";
 import type { Influence, ModSource, ParsedItem, ParsedMod, ParseResult, Rarity } from "./types";
 
@@ -289,7 +289,12 @@ function parseModLine(rawLine: string, header: ModHeader, patch: PatchFile, base
   }
   const bad: LineResult = { unrecognised: rawLine };
 
-  const matches = matchStatLine(patch, line);
+  const implicitStatIds = patch.bases[base]?.implicit_stat_ids ?? [];
+  const baseStats = new Set<string>(implicitStatIds);
+  for (const family of Object.values(tierSet)) for (const id of family.stat_ids) baseStats.add(id);
+  const itemClass = patch.bases[base]?.item_class;
+  for (const id of (itemClass ? patch.item_classes[itemClass]?.craftable_stat_ids : undefined) ?? []) baseStats.add(id);
+  const matches = narrowMatches(patch, matchStatLine(patch, line), baseStats);
   if (matches.length === 0) return bad;
 
   let source: ModSource;
@@ -304,7 +309,7 @@ function parseModLine(rawLine: string, header: ModHeader, patch: PatchFile, base
 
   if (source === "implicit" || source === "enchant" || affix === null) {
     // No tier ladder for these. Prefer the stat the base is known to roll as its implicit.
-    const implicitIds = patch.bases[base]?.implicit_stat_ids ?? [];
+    const implicitIds = implicitStatIds;
     let pool = matches.filter((m) => m.stat_ids.every((id) => implicitIds.includes(id)));
     if (pool.length === 0) pool = matches;
     if (pool.length > 1) return bad;

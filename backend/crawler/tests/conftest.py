@@ -105,7 +105,7 @@ def pg_session(test_engine):  # noqa: F811
 
     assert test_engine.url.database.startswith("elo_test")
     with Session(test_engine) as session:
-        session.execute(text("TRUNCATE raw_gear, characters, leagues CASCADE"))
+        session.execute(text("TRUNCATE raw_gear, characters, leagues, data_versions CASCADE"))
         session.commit()
         yield session
         session.rollback()

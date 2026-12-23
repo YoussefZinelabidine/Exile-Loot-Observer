@@ -1,0 +1,555 @@
+{
+ "schema": "elo.patch",
+ "schema_version": 1,
+ "game_patch": "3.30.0.9.2",
+ "sources": {
+  "repoe_version": "3.30.0.9.2",
+  "poere_patch": "3.30.0.9.2",
+  "poere_commit": "9c2c322"
+ },
+ "built_at": "2026-12-23T20:08:10Z",
+ "item_classes": {
+  "Wand": {
+   "scored": true,
+   "label": "Wand",
+   "max_prefixes": 3,
+   "max_suffixes": 3,
+   "bench_craftable": true,
+   "craftable_stat_ids": [
+    "item_generation_cannot_roll_caster_affixes"
+   ],
+   "poere_basetype": "Wands",
+   "trade_category": "weapon.wand"
+  }
+ },
+ "bases": {
+  "Imbued Wand": {
+   "item_class": "Wand",
+   "tier_set": "Wand|default+one_hand_weapon+onehand+ranged+wand+wand_can_roll_caster_modifiers+weapon",
+   "drop_level": 59,
+   "implicit_stat_ids": [
+    "spell_damage_+%"
+   ]
+  },
+  "Kinetic Wand": {
+   "item_class": "Wand",
+   "tier_set": "Wand|default+one_hand_weapon+onehand+ranged+wand+wand_can_roll_caster_modifiers+weapon",
+   "drop_level": 59,
+   "implicit_stat_ids": [
+    "kinetic_wand_implicit_cannot_roll_caster_modifiers"
+   ]
+  }
+ },
+ "tier_sets": {
+  "Wand|default+one_hand_weapon+onehand+ranged+wand+wand_can_roll_caster_modifiers+weapon": {
+   "prefix:IncreasedMana": {
+    "affix": "prefix",
+    "stat_ids": [
+     "base_maximum_mana"
+    ],
+    "tiers": [
+     {
+      "tier": 1,
+      "mod_id": "IncreasedManaWeapon12",
+      "name": "Zaffre",
+      "required_level": 81,
+      "spawn_weight": 400,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 140,
+        "max": 159
+       }
+      ]
+     },
+     {
+      "tier": 2,
+      "mod_id": "IncreasedManaWeapon11",
+      "name": "Blue",
+      "required_level": 75,
+      "spawn_weight": 600,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 130,
+        "max": 139
+       }
+      ]
+     },
+     {
+      "tier": 3,
+      "mod_id": "IncreasedManaWeapon10",
+      "name": "Mazarine",
+      "required_level": 69,
+      "spawn_weight": 800,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 120,
+        "max": 129
+       }
+      ]
+     },
+     {
+      "tier": 4,
+      "mod_id": "IncreasedManaWeapon9___",
+      "name": "Chalybeous",
+      "required_level": 60,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 110,
+        "max": 119
+       }
+      ]
+     },
+     {
+      "tier": 5,
+      "mod_id": "IncreasedManaWeapon8",
+      "name": "Gentian",
+      "required_level": 51,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 100,
+        "max": 109
+       }
+      ]
+     },
+     {
+      "tier": 6,
+      "mod_id": "IncreasedManaWeapon7",
+      "name": "Opalescent",
+      "required_level": 42,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 90,
+        "max": 99
+       }
+      ]
+     },
+     {
+      "tier": 7,
+      "mod_id": "IncreasedManaWeapon6",
+      "name": "Aqua",
+      "required_level": 35,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 80,
+        "max": 89
+       }
+      ]
+     },
+     {
+      "tier": 8,
+      "mod_id": "IncreasedManaWeapon5",
+      "name": "Cerulean",
+      "required_level": 29,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 70,
+        "max": 79
+       }
+      ]
+     },
+     {
+      "tier": 9,
+      "mod_id": "IncreasedManaWeapon4",
+      "name": "Sapphire",
+      "required_level": 23,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 60,
+        "max": 69
+       }
+      ]
+     },
+     {
+      "tier": 10,
+      "mod_id": "IncreasedManaWeapon3_",
+      "name": "Azure",
+      "required_level": 17,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 50,
+        "max": 59
+       }
+      ]
+     },
+     {
+      "tier": 11,
+      "mod_id": "IncreasedManaWeapon2__",
+      "name": "Cobalt",
+      "required_level": 11,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 40,
+        "max": 49
+       }
+      ]
+     },
+     {
+      "tier": 12,
+      "mod_id": "IncreasedManaWeapon1",
+      "name": "Beryl",
+      "required_level": 1,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_maximum_mana",
+        "min": 30,
+        "max": 39
+       }
+      ]
+     }
+    ]
+   },
+   "suffix:ChanceToFreeze": {
+    "affix": "suffix",
+    "stat_ids": [
+     "base_chance_to_freeze_%"
+    ],
+    "tiers": [
+     {
+      "tier": 1,
+      "mod_id": "ChanceToFreeze3",
+      "name": "of the Hyperboreal",
+      "required_level": 75,
+      "spawn_weight": 500,
+      "stats": [
+       {
+        "id": "base_chance_to_freeze_%",
+        "min": 31,
+        "max": 40
+       }
+      ]
+     },
+     {
+      "tier": 2,
+      "mod_id": "ChanceToFreeze2",
+      "name": "of Bleakness",
+      "required_level": 45,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_chance_to_freeze_%",
+        "min": 25,
+        "max": 30
+       }
+      ]
+     },
+     {
+      "tier": 3,
+      "mod_id": "ChanceToFreeze1",
+      "name": "of Freezing",
+      "required_level": 15,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_chance_to_freeze_%",
+        "min": 18,
+        "max": 24
+       }
+      ]
+     }
+    ]
+   },
+   "suffix:ChanceToIgnite": {
+    "affix": "suffix",
+    "stat_ids": [
+     "base_chance_to_ignite_%"
+    ],
+    "tiers": [
+     {
+      "tier": 1,
+      "mod_id": "ChanceToIgnite3_",
+      "name": "of Conflagration",
+      "required_level": 75,
+      "spawn_weight": 500,
+      "stats": [
+       {
+        "id": "base_chance_to_ignite_%",
+        "min": 31,
+        "max": 40
+       }
+      ]
+     },
+     {
+      "tier": 2,
+      "mod_id": "ChanceToIgnite2",
+      "name": "of Combustion",
+      "required_level": 45,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_chance_to_ignite_%",
+        "min": 25,
+        "max": 30
+       }
+      ]
+     },
+     {
+      "tier": 3,
+      "mod_id": "ChanceToIgnite1",
+      "name": "of Ignition",
+      "required_level": 15,
+      "spawn_weight": 1000,
+      "stats": [
+       {
+        "id": "base_chance_to_ignite_%",
+        "min": 18,
+        "max": 24
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "translations": [
+  {
+   "ids": [
+    "base_chance_to_freeze_%",
+    "always_freeze"
+   ],
+   "english": [
+    {
+     "string": "Always Freezes Enemies on Hit",
+     "format": [
+      "ignore",
+      "ignore"
+     ],
+     "condition": [
+      {
+       "min": null,
+       "max": null,
+       "negated": null
+      },
+      {
+       "min": 1,
+       "max": null,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      [],
+      []
+     ]
+    },
+    {
+     "string": "Always Freeze",
+     "format": [
+      "ignore",
+      "ignore"
+     ],
+     "condition": [
+      {
+       "min": 100,
+       "max": null,
+       "negated": null
+      },
+      {
+       "min": 0,
+       "max": 0,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      [],
+      []
+     ]
+    },
+    {
+     "string": "{0}% chance to Freeze",
+     "format": [
+      "#",
+      "ignore"
+     ],
+     "condition": [
+      {
+       "min": 1,
+       "max": 99,
+       "negated": null
+      },
+      {
+       "min": 0,
+       "max": 0,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      [
+       "canonical_stat"
+      ],
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "ids": [
+    "base_chance_to_ignite_%"
+   ],
+   "english": [
+    {
+     "string": "{0}% chance to Ignite",
+     "format": [
+      "#"
+     ],
+     "condition": [
+      {
+       "min": 1,
+       "max": 99,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      []
+     ]
+    },
+    {
+     "string": "Always Ignite",
+     "format": [
+      "ignore"
+     ],
+     "condition": [
+      {
+       "min": 100,
+       "max": null,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "ids": [
+    "base_maximum_mana"
+   ],
+   "english": [
+    {
+     "string": "{0} to maximum Mana",
+     "format": [
+      "+#"
+     ],
+     "condition": [
+      {
+       "min": null,
+       "max": null,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "ids": [
+    "item_generation_cannot_roll_caster_affixes"
+   ],
+   "english": [
+    {
+     "string": "Cannot roll Caster Modifiers",
+     "format": [
+      "ignore"
+     ],
+     "condition": [
+      {
+       "min": null,
+       "max": null,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "ids": [
+    "kinetic_wand_implicit_cannot_roll_caster_modifiers"
+   ],
+   "english": [
+    {
+     "string": "Cannot roll Caster Modifiers",
+     "format": [
+      "ignore"
+     ],
+     "condition": [
+      {
+       "min": null,
+       "max": null,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      []
+     ]
+    }
+   ]
+  },
+  {
+   "ids": [
+    "spell_damage_+%"
+   ],
+   "english": [
+    {
+     "string": "{0}% increased Spell Damage",
+     "format": [
+      "#"
+     ],
+     "condition": [
+      {
+       "min": 1,
+       "max": null,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      []
+     ]
+    },
+    {
+     "string": "{0}% reduced Spell Damage",
+     "format": [
+      "#"
+     ],
+     "condition": [
+      {
+       "min": null,
+       "max": -1,
+       "negated": null
+      }
+     ],
+     "index_handlers": [
+      [
+       "negate"
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "trade_ids": {},
+ "search_fragments": {}
+}

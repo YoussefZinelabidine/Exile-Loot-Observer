@@ -18,7 +18,7 @@ own choices in their hand-off (P4-1). Every job below passed a fresh Opus review
 | P4-F4 Data and settings, first run, configurable hotkeys | Frontend | cbbe5ad |
 | P4-F5 Packaging + auto-updater | Frontend | 3507c91 |
 | P4-B3 Not-scored / not-a-mod lines counted apart | Backend | 69c5bb0 |
-| P4-B4 Mod recognition coverage | Backend | in progress |
+| P4-B4 Mod recognition coverage (unrecognised explicit lines 34 % → 17 % on a real sample) | Backend | see git log |
 
 Decisions: `docs/decisions.md` P4-0 … P4-8, P5-1, P5-2. Validation method: `docs/validation.md`. Releases:
 `docs/release.md`.

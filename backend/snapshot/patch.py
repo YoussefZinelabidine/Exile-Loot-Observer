@@ -4,7 +4,8 @@ Same output rules as ``shared/tools/gen_fixtures.py`` (which cut the fixture dow
 tier sets by the importers' rule (same domain, prefix or suffix, not essence-only, no Royale, first
 matching spawn tag with weight above 0, best tier first), translations with ``[Id|Text]`` markup
 reduced to ``Text``, trade ids from RePoE ``trade_stats`` of single-stat entries, poe.re fragments
-matched by stat id. Unlike the fixture, every family of every scored base is included.
+matched by stat id. Unlike the fixture, every family of every scored base is included. Stat
+texts of other mods that can appear on items (``text_stats``) are shipped too, without trade ids.
 
 Bench-craftable stats (decision 35) come from ``crafting_bench_options.json``. The exact shape of
 that file is not confirmed, so ``bench_craftable_stats`` parses it defensively and raises a
@@ -21,6 +22,37 @@ from backend.importers.tiers import build_tier_set, tier_set_id
 from backend.importers.translations import TRADE_TYPES, translation_entry
 from backend.snapshot.classes import BY_KEY, CLUSTER_KEY, SPECS, class_key_for
 from backend.snapshot.errors import BuildError
+
+# Mods whose stat texts can appear on an item's lines even when no tier ladder holds them
+# (P4-B4): crafted, veiled, delve, synthesis, essence, corrupted, exarch/eater and scourge
+# implicits and enchantments. Unique-generation mods are left out (they are the stat texts of
+# unique items and collide with real affix texts), except the enchant-like ones of the item
+# domain (harvest / heist enchants, see ``ENCHANT_LIKE``). Base implicits are already covered by
+# the base loop. The translations are shipped so such lines are recognised (without a tier).
+TEXT_DOMAINS = frozenset(
+    {
+        "item", "crafted", "unveiled", "veiled", "delve", "jewel", "abyss_jewel",
+        "synthesis_a", "synthesis_bonus", "synthesis_globals",
+    }
+)  # fmt: skip
+ENCHANT_LIKE = ("Enchant", "Harvest")  # parts of the mod id of item-domain unique enchants
+NO_TEXT_GENERATION = frozenset({"crucible_tree", "crucible_tree_mutation"})
+
+
+def text_stats(mods: dict[str, Any]) -> set[str]:
+    """Stat ids of every mod that can put a line on a wearable item (see ``TEXT_DOMAINS``)."""
+    found: set[str] = set()
+    for mod_id, mod in mods.items():
+        if mod.get("domain") not in TEXT_DOMAINS:
+            continue
+        if mod.get("generation_type") in NO_TEXT_GENERATION:
+            continue
+        if mod.get("generation_type") == "unique" and not (
+            mod.get("domain") == "item" and any(part in mod_id for part in ENCHANT_LIKE)
+        ):
+            continue
+        found.update(stat["id"] for stat in mod.get("stats") or [])
+    return found
 
 
 def _bench_mod_id(entry: dict[str, Any]) -> str | None:
@@ -170,7 +202,7 @@ def build_patch_document(
     translations: list[dict[str, Any]] = []
     trade_ids: dict[str, dict[str, str]] = {}
     seen: set[tuple[str, ...]] = set()
-    for stat_id in sorted(all_stats):
+    for stat_id in sorted(all_stats | text_stats(mods)):
         entry = entry_of.get(stat_id)
         if entry is None:
             continue
@@ -178,7 +210,7 @@ def build_patch_document(
         if key not in seen:
             seen.add(key)
             translations.append(translation_entry(entry))
-        if len(entry["ids"]) == 1:
+        if len(entry["ids"]) == 1 and stat_id in all_stats:
             found = {
                 t["type"]: t["id"]
                 for t in entry.get("trade_stats") or []

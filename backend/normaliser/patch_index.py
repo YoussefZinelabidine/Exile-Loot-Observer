@@ -77,6 +77,13 @@ class _Matcher:
     factor: list[float]
     cond: list[dict[str, Any]]
     fixed: list[float] | None = None
+    order: int = 0  # position in RePoE order: the first reading of a stat set wins
+    key: str = ""  # first word of the leading literal ("" when the text starts with a number)
+    needle: str = ""  # the longest literal part: every matching line contains it
+
+
+def _first_word(text: str) -> str:
+    return text.split(" ", 1)[0] if " " in text else ""
 
 
 @dataclass
@@ -86,6 +93,9 @@ class PatchIndex:
     tier_sets: dict[str, dict[str, dict[str, Any]]]
     trade_stat_by_hash: dict[str, str]
     matchers: list[_Matcher] = field(default_factory=list)
+    by_word: dict[str, list[_Matcher]] = field(default_factory=dict)  # keyed by ``_Matcher.key``
+    rest: list[_Matcher] = field(default_factory=list)  # no key: checked by ``needle``
+    primary_stats: frozenset[str] = frozenset()  # stats of any family or base implicit
 
     @classmethod
     def from_patch(
@@ -105,12 +115,26 @@ class PatchIndex:
             trade_stat_by_hash=trade_stat_by_hash,
         )
         index.matchers = _build_matchers(data["translations"], inverse)
+        for matcher in index.matchers:
+            if matcher.key:
+                index.by_word.setdefault(matcher.key, []).append(matcher)
+            else:
+                index.rest.append(matcher)
+        primary = {
+            s for fams in index.tier_sets.values() for f in fams.values() for s in f["stat_ids"]
+        }
+        for base in index.bases.values():
+            primary.update(base.get("implicit_stat_ids") or [])
+        index.primary_stats = frozenset(primary)
         return index
 
     def match_line(self, line: str) -> list[StatMatch]:
         """Every distinct stat-id set whose English text matches ``line`` (a plain mod line)."""
         found: dict[str, StatMatch] = {}
-        for matcher in self.matchers:
+        candidates = [m for m in self.rest if m.needle in line]
+        candidates += self.by_word.get(_first_word(line), [])
+        candidates.sort(key=lambda m: m.order)
+        for matcher in candidates:
             result = matcher.regex.search(line)
             if result is None:
                 continue
@@ -172,9 +196,12 @@ def _build_matchers(translations: list[dict[str, Any]], inverse: dict[str, Any])
             source = "^"
             slot_of_id: dict[int, int] = {}
             slot_factor: list[float] = []
+            segments = [""]  # literal runs between visible placeholders
+            lead = None  # the literal before the first visible placeholder
             for i, part in enumerate(parts):
                 if i % 2 == 0:
                     source += re.escape(part)
+                    segments[-1] += part
                     continue
                 idx = int(part)
                 if idx < len(variant["format"]) and variant["format"][idx] == "ignore":
@@ -182,7 +209,12 @@ def _build_matchers(translations: list[dict[str, Any]], inverse: dict[str, Any])
                 slot_of_id[idx] = len(slot_factor)
                 slot_factor.append(factors[idx] if idx < len(factors) else 1.0)
                 source += _PLACEHOLDER
+                if lead is None:
+                    lead = segments[-1]
+                segments.append("")
             source += "$"
+            if lead is None:
+                lead = segments[0]
 
             keep: list[int] = []
             fixed: list[float] = []
@@ -200,6 +232,12 @@ def _build_matchers(translations: list[dict[str, Any]], inverse: dict[str, Any])
                     elif isinstance(high, (int, float)) and high < 0:
                         keep.append(i)
                         fixed.append(high)
+            # A translation of one stat with no number and no condition is a flag: the text shown
+            # is the stat itself, so it is not hidden and its value is 1 (P4-B4).
+            if not keep and not slot_factor and len(ids) == 1:
+                cond = variant["condition"][0] if variant["condition"] else {}
+                if cond.get("min") is None and cond.get("max") is None:
+                    keep, fixed = [0], [1]
             if not keep:
                 continue
             out.append(
@@ -214,6 +252,9 @@ def _build_matchers(translations: list[dict[str, Any]], inverse: dict[str, Any])
                         for i in keep
                     ],
                     fixed=fixed if not slot_factor else None,
+                    order=len(out),
+                    key=_first_word(lead),
+                    needle=max(segments, key=len),
                 )
             )
     return out

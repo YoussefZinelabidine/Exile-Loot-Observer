@@ -44,6 +44,6 @@
   "rules": {
     "rounding": "Round the raw value to the nearest integer after inverting. Shown numbers are rounded for display, so when comparing a shown roll range with a tier range, allow a tolerance of one display step converted to raw units.",
     "hidden_stats": "A translation group can include stats the text does not show (format 'ignore', or no placeholder). For text WITH placeholders, only stats with a visible {n} whose format is not 'ignore' belong to the mod. For text WITHOUT placeholders, see no_number_text. Never add the other ids of the group.",
-    "no_number_text": "For text with no placeholder, a stat belongs to the mod only if its condition excludes 0: min is a number > 0, or max is a number < 0. Its value is min when min > 0 (a lower bound if max differs or is null), else max. Stats whose condition allows 0 (both null, or a range containing 0) are hidden and not added."
+    "no_number_text": "For text with no placeholder, a stat belongs to the mod only if its condition excludes 0: min is a number > 0, or max is a number < 0. Its value is min when min > 0 (a lower bound if max differs or is null), else max. Stats whose condition allows 0 (both null, or a range containing 0) are hidden and not added. Exception: a translation of exactly one stat whose condition has no min and no max is a flag: the text is the stat itself and its value is 1."
   }
 }

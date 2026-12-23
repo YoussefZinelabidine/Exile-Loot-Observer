@@ -8,6 +8,7 @@ import {
   type ManifestEntry,
   type ParsedManifest,
 } from "./manifest";
+import { warmMatchers } from "../parser/translations";
 import type { SnapshotStorage } from "./storage";
 import type { DailyFile, PatchFile } from "./types";
 
@@ -184,6 +185,7 @@ export function createSnapshotLoader(deps: LoaderDeps) {
     if (daily.patch_ref !== patch.game_patch) {
       throw new InvalidDataError(`daily file is for patch ${daily.patch_ref}, patch file is ${patch.game_patch}`);
     }
+    warmMatchers(patch); // build the stat-text matchers now, so the first parse is not slow
     return { patch, daily };
   }
 

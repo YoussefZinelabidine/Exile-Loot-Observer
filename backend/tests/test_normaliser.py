@@ -629,3 +629,171 @@ def test_a_complete_hybrid_is_still_stored(normaliser):
         ("prefix:LocalEnergyShieldAndStunRecoveryPercent", 6)
     ] * 2
     assert result.unrecognised == []
+
+
+# ---------------------------------------------------------------- P4-B4 cause fixes
+
+_LIFE_FAMILY = {
+    "prefix:A": {
+        "affix": "prefix",
+        "stat_ids": ["stat_a"],
+        "tiers": [tier(1, 1, 5, 10, "stat_a")],
+    }
+}
+
+
+def test_a_stat_no_ladder_holds_is_kept_without_a_tier():
+    norm = Normaliser(
+        synthetic_patch(
+            _LIFE_FAMILY,
+            [
+                entry(["stat_a"], "{0} to A", ["+#"]),
+                entry(["stat_z"], "{0} to Z", ["+#"]),
+            ],
+        )
+    )
+    result = norm.character_item(ring(explicitMods=["+6 to A", "+3 to Z"]))
+    assert result.unrecognised == []
+    by_stat = {m.stat_ids[0]: m for m in result.mods}
+    assert by_stat["stat_z"].tier is None and by_stat["stat_z"].family is None
+    assert by_stat["stat_a"].tier == 1
+    # an untiered affix could be a prefix or a suffix: the open slots are unknown (decision 39)
+    assert result.item["open_prefixes"] is None
+    # a stat that is in a ladder but fits no tier is still never guessed
+    odd = norm.character_item(ring(explicitMods=["+99 to A"]))
+    assert odd.mods == [] and odd.unrecognised == ["+99 to A"]
+
+
+def test_a_flag_stat_with_no_number_and_no_condition_reads_as_one():
+    norm = Normaliser(
+        synthetic_patch(_LIFE_FAMILY, [entry(["flag_stat"], "Immune to Foo", ["ignore"])])
+    )
+    result = norm.character_item(ring(explicitMods=["Immune to Foo"]))
+    assert [(m.stat_ids, m.values) for m in result.mods] == [(["flag_stat"], [1])]
+
+
+def test_a_display_only_stat_is_not_required_for_a_hybrid_family():
+    families = {
+        "suffix:Support": {
+            "affix": "suffix",
+            "stat_ids": ["stat_a", "support_stat"],
+            "tiers": [
+                {
+                    "tier": 1,
+                    "mod_id": "S1",
+                    "name": None,
+                    "required_level": 1,
+                    "stats": [
+                        {"id": "stat_a", "min": 5, "max": 10},
+                        {"id": "support_stat", "min": 0, "max": 0},
+                    ],
+                }
+            ],
+        }
+    }
+    norm = Normaliser(synthetic_patch(families, [entry(["stat_a"], "{0} to A", ["+#"])]))
+    result = norm.character_item(ring(explicitMods=["+6 to A"]))
+    assert result.unrecognised == []
+    assert [(m.family, m.tier) for m in result.mods] == [("suffix:Support", 1)]
+
+
+def test_several_readings_prefer_the_stats_the_patch_uses():
+    translations = [
+        entry(["stat_a"], "{0} to A", ["+#"]),
+        entry(["text_only_stat"], "{0} to A", ["+#"]),
+    ]
+    norm = Normaliser(synthetic_patch(_LIFE_FAMILY, translations))
+    result = norm.character_item(ring(explicitMods=["+6 to A"]))
+    assert result.unrecognised == [] and result.mods[0].stat_ids == ["stat_a"]
+
+
+def test_flag_lines_are_not_mods_and_granted_effects_only_on_enchants(normaliser):
+    flags = [
+        "Can have up to 3 Crafted Modifiers",
+        "Cannot roll Caster Modifiers",
+        "Can be Anointed",
+    ]
+    granted = "Socketed Gems are Supported by Level 20 Burning Damage Support"
+    result = normaliser.character_item(
+        ring(explicitMods=[*flags, granted], enchantMods=["Allocates Force of Darkness"])
+    )
+    kinds = dict(zip(result.unrecognised, result.unrecognised_kinds, strict=True))
+    assert all(kinds[line] == "not a mod" for line in flags)
+    assert kinds["Allocates Force of Darkness"] == "not a mod"
+    assert kinds[granted] == ""  # on a rare item it stays a gap
+
+
+def test_timeless_and_prismatic_jewels_are_jewels(normaliser, caplog):
+    for base in ("Timeless Jewel", "Prismatic Jewel"):
+        item = {"name": "X", "baseType": base, "typeLine": base, "rarity": "Unique", "ilvl": 1}
+        with caplog.at_level(logging.WARNING):
+            result = normaliser.character_item(item)
+        assert result.item["item_class"] == "Jewel"
+    assert "not in the patch" not in caplog.text
+
+
+def test_other_unknown_unique_bases_are_logged_once(normaliser, caplog):
+    fresh = Normaliser(normaliser.patch)
+    item = {"name": "X", "baseType": "Odd Thing", "typeLine": "Odd Thing", "rarity": "Unique"}
+    item["ilvl"] = 1
+    with caplog.at_level(logging.WARNING):
+        fresh.character_item(item)
+        fresh.character_item(item)
+    assert caplog.text.count("not in the patch") == 1
+
+
+def test_a_lone_stat_with_a_min_max_condition_is_not_a_flag():
+    cond = [{"min": 0, "max": 5, "negated": None}]
+    norm = Normaliser(
+        synthetic_patch(
+            _LIFE_FAMILY, [entry(["flag_stat"], "Immune to Foo", ["ignore"], cond=cond)]
+        )
+    )
+    result = norm.character_item(ring(explicitMods=["Immune to Foo"]))
+    assert result.mods == [] and result.unrecognised == ["Immune to Foo"]
+    low = [{"min": 2, "max": None, "negated": None}]
+    norm = Normaliser(
+        synthetic_patch(_LIFE_FAMILY, [entry(["flag_stat"], "Immune to Foo", ["ignore"], cond=low)])
+    )
+    assert norm.character_item(ring(explicitMods=["Immune to Foo"])).mods[0].values == [2]
+
+
+def test_crafted_cannot_roll_caster_modifiers_is_the_bench_meta_mod_on_an_imbued_wand():
+    extract = json.loads(
+        (REPO / "app" / "src" / "lib" / "parser" / "fixtures" / "imbued-wand-patch.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    norm = Normaliser(PatchIndex.from_patch(extract))
+    item = {
+        "name": "Doom Song",
+        "baseType": "Imbued Wand",
+        "rarity": "Rare",
+        "ilvl": 84,
+        "implicitMods": ["25% increased Spell Damage"],
+        "craftedMods": ["Cannot roll Caster Modifiers"],
+    }
+    result = norm.character_item(item)
+    assert result.unrecognised == []
+    crafted = [m for m in result.mods if m.source == "crafted"]
+    assert [m.stat_ids for m in crafted] == [["item_generation_cannot_roll_caster_affixes"]]
+
+
+def test_readings_possible_on_the_base_win_over_other_bases_stats():
+    # stat_a is in the ring's ladder; stat_other is only used by some other base's implicit
+    families = {
+        "prefix:A": {
+            "affix": "prefix",
+            "stat_ids": ["stat_a"],
+            "tiers": [tier(1, 1, 5, 10, "stat_a")],
+        }
+    }
+    translations = [
+        entry(["stat_other"], "{0} to A", ["+#"]),
+        entry(["stat_a"], "{0} to A", ["+#"]),
+    ]
+    bases = copy.deepcopy(PATCH_DATA["bases"])
+    bases["Other Ring"] = {**bases["Diamond Ring"], "implicit_stat_ids": ["stat_other"]}
+    norm = Normaliser(synthetic_patch(families, translations, bases))
+    result = norm.character_item(ring(implicitMods=["+6 to A"]))
+    assert [m.stat_ids for m in result.mods] == [["stat_a"]]

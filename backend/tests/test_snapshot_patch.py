@@ -299,3 +299,27 @@ def test_build_needs_active_versions_and_an_old_download_has_no_commit(tmp_path)
     store = stored(tmp_path / "b")
     (tmp_path / "b" / "poere" / "3.30.0.4.3" / poere.META_NAME).unlink()
     assert "poere_commit" not in build_patch_from_store(store).document["sources"]
+
+
+def test_text_stats_cover_non_ladder_domains_and_enchants_but_not_other_unique_mods():
+    from backend.snapshot.patch import text_stats
+
+    mods = {
+        "A": {"domain": "item", "generation_type": "corrupted", "stats": [{"id": "s_corrupt"}]},
+        "B": {"domain": "crafted", "generation_type": "prefix", "stats": [{"id": "s_craft"}]},
+        "C": {"domain": "monster", "generation_type": "prefix", "stats": [{"id": "s_monster"}]},
+        "D": {"domain": "jewel", "generation_type": "unique", "stats": [{"id": "s_unique"}]},
+        "E": {"domain": "item", "generation_type": "crucible_tree", "stats": [{"id": "s_tree"}]},
+        "HarvestAlternateX": {
+            "domain": "item",
+            "generation_type": "unique",
+            "stats": [{"id": "s_harvest"}],
+        },
+        "ArmourEnchantmentHeistY": {
+            "domain": "item",
+            "generation_type": "unique",
+            "stats": [{"id": "s_heist"}],
+        },
+        "TalismanThing": {"domain": "item", "generation_type": "unique", "stats": [{"id": "s_t"}]},
+    }
+    assert text_stats(mods) == {"s_corrupt", "s_craft", "s_harvest", "s_heist"}
